@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('painelDesktop', {
     desktop: true,
     // Traz a janela para frente (ex.: clique numa notificação com o app escondido na bandeja)
     mostrar: () => ipcRenderer.send('painel:mostrar'),
+    // Janela minimizada/escondida (false) ou de volta (true): a página para timers e animações enquanto ninguém olha
+    aoVisivel: (fn) => ipcRenderer.on('painel:visivel', (ev, visivel) => fn(!!visivel)),
     // Abre o seletor de pastas do Windows (null se cancelar)
     escolherPasta: () => ipcRenderer.invoke('painel:escolher-pasta'),
     // Configurações › Sistema: iniciar com o Windows (ler e gravar) e Desenvolvedor: abrir a pasta dos logs

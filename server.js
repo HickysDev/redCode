@@ -2376,9 +2376,36 @@ function gravaEconomia(ligada) {
     fs.writeFileSync(ARQ_SETTINGS, novo);
 }
 
+// Estado do chat por espera: a página pergunta "mudou desde a versão N?" e só recebe resposta quando muda (ou no
+// prazo). Enquanto alguém espera, um timer confere o estado a cada 400 ms (aqui dentro, sem HTTP nem desenho)
+let versaoChat = Date.now(), textoChat = '[]', esperandoChat = [], vigiaChat = null;
+function confereChat() {
+    const texto = JSON.stringify(chat.estado());
+    if (texto !== textoChat) { textoChat = texto; versaoChat++; const fila = esperandoChat; esperandoChat = []; fila.forEach(f => f()); }
+    if (!esperandoChat.length && vigiaChat) { clearInterval(vigiaChat); vigiaChat = null; }
+}
+function esperaChat(versao, ms) {
+    confereChat();
+    if (String(versao) !== String(versaoChat)) return Promise.resolve();
+    return new Promise((ok) => {
+        const prazo = setTimeout(() => { esperandoChat = esperandoChat.filter(f => f !== fim); ok(); }, ms);
+        const fim = () => { clearTimeout(prazo); ok(); };
+        esperandoChat.push(fim);
+        if (!vigiaChat) vigiaChat = setInterval(confereChat, 400);
+    });
+}
 async function rotaChat(req, res, url) {
     if (url.pathname === '/api/versao' && req.method === 'GET') return responde(res, 200, versaoServidor());
-    if (url.pathname === '/api/chat/estado' && req.method === 'GET') return responde(res, 200, chat.estado());
+    if (url.pathname === '/api/chat/estado' && req.method === 'GET') {
+        // Com ?versao=: segura até o estado mudar (ou 20 s); sem, responde na hora (janela secundária e chamadas diretas)
+        if (url.searchParams.has('versao')) {
+            if (!requisicaoConfiavel(req)) return responde(res, 403, { erro: 'pedido recusado: origem não é o painel' });
+            await esperaChat(url.searchParams.get('versao'), 20000);
+            confereChat();
+            return responde(res, 200, { versao: versaoChat, conversas: JSON.parse(textoChat) });
+        }
+        return responde(res, 200, chat.estado());
+    }
     if (url.pathname === '/api/projetos' && req.method === 'GET') return responde(res, 200, listaProjetos());
     if (url.pathname === '/api/remotos' && req.method === 'GET') {
         return responde(res, 200, { versaoClaude: remoto.VERSAO_CLAUDE, temChave: remoto.temChave(), servidores: remoto.lista(leDados()).map(r => ({ ...r, estado: remoto.estadoServidor.get(r.id) || null })) });
@@ -3113,7 +3140,7 @@ const servidor = http.createServer(async (req, res) => {
     const inicioPedido = Date.now();
     res.on('finish', () => {
         const ms = Date.now() - inicioPedido;
-        if (ms > 8000 && !/^\/(api\/voz|api\/extensoes\/eventos|api\/por-comando\/vivo|ws\/)/.test(url.pathname)) console.log(`[${new Date().toLocaleString('pt-BR')}] pedido lento: ${req.method} ${url.pathname} ${ms} ms`);
+        if (ms > 8000 && !/^\/(api\/voz|api\/extensoes\/eventos|api\/por-comando\/vivo|api\/chat\/estado|api\/midia$|ws\/)/.test(url.pathname)) console.log(`[${new Date().toLocaleString('pt-BR')}] pedido lento: ${req.method} ${url.pathname} ${ms} ms`);
     });
     // Vigia da página (sendBeacon, sem cabeçalho próprio): pedidos dela presos há mais de 20 s vão para o servidor.log
     if (url.pathname === '/api/diagnostico' && req.method === 'POST') {

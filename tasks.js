@@ -4,6 +4,8 @@
     'use strict';
     const NS = 'http://www.w3.org/2000/svg';
     const INTERVALO_POLL = 2000;
+    // Janela minimizada ou na bandeja (o app avisa a página; no app o document.hidden fica sempre false)
+    const oculta = () => window.escondida ? window.escondida() : document.visibilityState !== 'visible';
     const MINUTOS_ABSORVE = 10, HORAS_SELO = 24;
     const DURACAO_PULSO = 480, MAX_PULSOS_TRILHA = 3, LOTE_MAX_MS = 2000, JANELA_PRIMEIRO_POLL_MS = 3000;
     const LARGURA_CARTAO = 300, CHIP = 164, CANAL = 140, FOLGA_Y = 18, MAX_POR_COLUNA = 4, LINHAS_CARTAO = 4, CHANFRO = 10;
@@ -1024,7 +1026,7 @@ html[data-tema-efetivo="claro"] #janelaTasks { --tk-nucleo: var(--tinta); }
     // PULSO NUMA TRILHA: A DA CONVERSA (PINO -> CARTAO) OU A DO AGENTE (CARTAO -> SUB-CARTAO).
     // "IN" E "BACK" CORREM CONTRA O PATH (RUMO A QUEM RECEBE), "OUT" E "SPAWN" A FAVOR
     function pulsa(elo, dir, cor, fonte) {
-        if (!elo || !elo.d || !elo.trilha.isConnected || janela.hidden || document.visibilityState !== 'visible') return;
+        if (!elo || !elo.d || !elo.trilha.isConnected || janela.hidden || oculta()) return;
         const paraOrigem = dir === 'in' || dir === 'back';
         const conversa = elo.trilha.dataset.conversa;
         if (semMovimento()) { elo.trilha.classList.add('acesa'); agenda(() => elo.trilha.classList.remove('acesa'), 300); return; }
@@ -1163,7 +1165,7 @@ html[data-tema-efetivo="claro"] #janelaTasks { --tk-nucleo: var(--tinta); }
 
     // POLLING SO COM A VISAO ABERTA E A JANELA VISIVEL; UMA REQUISICAO POR VEZ E RESPOSTA DESCARTADA SE A VISAO FECHOU
     async function busca304() {
-        if (janela.hidden || document.visibilityState !== 'visible' || buscando) return;
+        if (janela.hidden || oculta() || buscando) return;
         buscando = true;
         try {
             const r = await fetch('/api/tasks?desde=' + encodeURIComponent(hash) + '&seq=' + ultimoSeq, { cache: 'no-store' });
@@ -1220,7 +1222,7 @@ html[data-tema-efetivo="claro"] #janelaTasks { --tk-nucleo: var(--tinta); }
         botoesTasks().forEach(b => b.setAttribute('aria-pressed', 'false'));
     }
     const alterna = () => janela.hidden ? abre() : fecha();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') limpaPulsos(); });
+    ['visibilitychange', 'painel:visibilidade'].forEach(ev => document.addEventListener(ev, () => { if (oculta()) limpaPulsos(); }));
 
     $('tkFiltros').addEventListener('click', (ev) => {
         const b = ev.target.closest('button');

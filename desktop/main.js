@@ -305,6 +305,12 @@ function marcaJanela(win) {
 }
 function protegeJanela(win) {
     marcaJanela(win);
+    // A página fica sabendo quando a janela está minimizada ou escondida (com o backgroundThrottling desligado o
+    // document.hidden fica sempre false) e para timers e animações enquanto ninguém olha. Também no carregar:
+    // iniciando oculto (com o Windows) ou recarregada escondida, nenhum evento de janela chegaria
+    const avisaVisivel = () => { try { if (!win.isDestroyed()) win.webContents.send('painel:visivel', win.isVisible() && !win.isMinimized()); } catch (e) { /* fechando */ } };
+    for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, avisaVisivel);
+    win.webContents.on('did-finish-load', avisaVisivel);
     // F5 / Ctrl+R recarregam a janela (como no navegador)
     win.webContents.on('before-input-event', (ev, entrada) => {
         if (entrada.type !== 'keyDown') return;

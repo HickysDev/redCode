@@ -71,7 +71,7 @@ while ($true) {
     }
     $rapido = ''
     try { $s = $gerente.GetCurrentSession(); if ($s) { $rapido = "$($s.SourceAppUserModelId)|$($s.GetPlaybackInfo().PlaybackStatus)" } } catch { }
-    if ($rapido -eq $ultimoRapido -and [DateTime]::UtcNow -lt $proximaCompleta) { Start-Sleep -Milliseconds 120; continue }
+    if ($rapido -eq $ultimoRapido -and [DateTime]::UtcNow -lt $proximaCompleta) { Start-Sleep -Milliseconds 200; continue }
     $ultimoRapido = $rapido
     $proximaCompleta = [DateTime]::UtcNow.AddMilliseconds(900)
     try {
@@ -101,5 +101,5 @@ while ($true) {
         $json = (@{ erro = $(if ($msg -match 'sem-resposta') { 'servico' } else { $msg }) } | ConvertTo-Json -Compress)
         if ($json -ne $ultimoJson) { [Console]::Out.WriteLine($json); [Console]::Out.Flush(); $ultimoJson = $json }
     }
-    Start-Sleep -Milliseconds 120
+    Start-Sleep -Milliseconds 200
 }

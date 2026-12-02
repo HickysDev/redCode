@@ -272,12 +272,21 @@
             else if (estado === 'anuncio') mudaEstado(pronto || (video && !video.paused) ? '' : 'carregando');
             sincroniza(false);
         }
-        // A cada 250 ms (é tudo no próprio PC): pausa, pulo e troca de música do navegador chegam rápido
-        const relogio = setInterval(le, 250);
+        // Com vídeo, a cada 250 ms (é tudo no próprio PC): pausa, pulo e troca de música do navegador chegam rápido.
+        // Sem vídeo, ou com a janela escondida, a cada 1 s (só para perceber quando um vídeo começar)
+        let relogio = null, ligado = true;
+        const ciclo = async () => {
+            const oculta = document.hidden || !!(window.escondida && window.escondida());
+            // Uma volta que falha não para o relógio (como no setInterval de antes)
+            if (!oculta) { try { await le(); } catch (e) { /* tenta na próxima volta */ } }
+            if (!ligado) return;
+            const semVideo = !fonte || estado === 'sem-video' || estado === 'so-musica' || estado === 'sem-ytdlp';
+            relogio = setTimeout(ciclo, oculta || semVideo ? 1000 : 250);
+        };
         let relogioSinc = null;
         const ligaSinc = () => { clearInterval(relogioSinc); relogioSinc = setInterval(() => sincroniza(false), ajustes().frequencia); };
         ligaSinc();
-        le();
+        ciclo();
         return {
             // Compatível com a chamada do player do Windows (não precisa mais: quem manda é o servidor)
             atualiza() { },
@@ -291,7 +300,7 @@
             // Medição: onde o vídeo do navegador está e onde a cópia está, agora
             medida: () => ({ alvo: fonte ? tempoAgora() : null, copia: copiaAgora(), modo, anuncioCopia, latencia: { ...latencia }, ritmo: modo === 'B' && video ? video.playbackRate : taxaYt }),
             religaSinc: ligaSinc,
-            destroi() { clearInterval(relogio); clearInterval(relogioSinc); window.removeEventListener('message', aoMensagem); pedido++; limpa(); },
+            destroi() { ligado = false; clearTimeout(relogio); clearInterval(relogioSinc); window.removeEventListener('message', aoMensagem); pedido++; limpa(); },
         };
     };
 })();

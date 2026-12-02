@@ -405,6 +405,8 @@ li.pending .marcador { border: 1.5px dashed var(--grafite); }
 .pets { display: flex; flex-wrap: wrap; gap: 26px 18px; margin: 26px 0 2px 22px; }
 .pet { display: flex; flex-direction: column; align-items: center; width: 74px; font-size: 11px; color: var(--grafite); }
 .pet-corpo { position: relative; width: 34px; height: 28px; border-radius: 16px 16px 10px 10px; background: var(--cor-pet, #7aa2f7); animation: petPula 1.1s ease-in-out infinite; animation-delay: var(--atraso, 0s); box-shadow: inset 0 -5px 0 #0002; }
+/* Janela minimizada ou na bandeja: nenhuma animação roda (voltam de onde pararam) */
+html.janela-escondida *, html.janela-escondida *::before, html.janela-escondida *::after { animation-play-state: paused !important; }
 .pet-corpo::before, .pet-corpo::after { content: ""; position: absolute; top: 9px; width: 5px; height: 7px; border-radius: 3px; background: #1b1b1b; animation: petPisca 3.2s infinite; }
 .pet-corpo::before { left: 9px; }
 .pet-corpo::after { right: 9px; }
@@ -416,7 +418,8 @@ li.pending .marcador { border: 1.5px dashed var(--grafite); }
 @keyframes petPula { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 15% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-12px) scale(.96, 1.05); } 85% { transform: translateY(0) scale(1, 1); } }
 @keyframes petSombra { 0%, 100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.6); opacity: .4; } }
 @keyframes petBalanca { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg) translateY(-12px); } }
-@keyframes petPisca { 0%, 92%, 100% { height: 7px; top: 9px; } 95% { height: 1px; top: 12px; } }
+/* Piscar por scale (não mexe no layout); "scale" separado do transform para somar com o petOlha */
+@keyframes petPisca { 0%, 92%, 100% { scale: 1 1; } 95% { scale: 1 .15; } }
 /* Faixa acima da caixa de escrever */
 .tarefas-bg .pets { margin: 16px 0 0 2px; gap: 10px 12px; align-items: flex-end; }
 .pet { position: relative; }
@@ -1423,16 +1426,24 @@ html[data-movimento="reduzido"] .tippy-box { transition: none !important; }
 .palco-vazio { position: relative; height: 64px; margin: -6px -8px 0; color: color-mix(in srgb, var(--grafite) 70%, transparent); }
 .pv-teia { position: absolute; top: -14px; right: -8px; width: 62px; height: 62px; opacity: .55; transform-origin: 100% 0; animation: pvTeia 6s ease-in-out infinite; }
 @keyframes pvTeia { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }
-.pv-fio { position: absolute; top: 0; right: 30px; width: 1px; height: 22px; background: currentColor; opacity: .7; transform-origin: 50% 0; animation: pvFio 7s ease-in-out infinite; }
-.pv-aranha { position: absolute; bottom: -14px; left: -7px; width: 15px; height: 15px; color: var(--tinta); opacity: .75; }
-@keyframes pvFio { 0%, 100% { height: 14px; transform: rotate(3deg); } 45% { height: 34px; transform: rotate(-4deg); } 60% { height: 32px; transform: rotate(2deg); } }
+/* Fio: o contêiner só balança; a linha estica por scale e a aranha desce por translate (nada recalcula o layout) */
+.pv-fio { position: absolute; top: 0; right: 30px; width: 1px; height: 22px; transform-origin: 50% 0; animation: pvFio 7s ease-in-out infinite; }
+.pv-fio::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .7; transform-origin: 50% 0; animation: pvFioLinha 7s ease-in-out infinite; }
+.pv-aranha { position: absolute; bottom: -14px; left: -7px; width: 15px; height: 15px; color: var(--tinta); opacity: .525; animation: pvFioAranha 7s ease-in-out infinite; }
+@keyframes pvFio { 0%, 100% { transform: rotate(3deg); } 45% { transform: rotate(-4deg); } 60% { transform: rotate(2deg); } }
+@keyframes pvFioLinha { 0%, 100% { scale: 1 .636; } 45% { scale: 1 1.545; } 60% { scale: 1 1.455; } }
+@keyframes pvFioAranha { 0%, 100% { translate: 0 -8px; } 45% { translate: 0 12px; } 60% { translate: 0 10px; } }
 .pv-chao { position: absolute; left: 10%; right: 10%; bottom: 4px; height: 1px; background: linear-gradient(90deg, transparent, currentColor 20%, currentColor 80%, transparent); opacity: .35; }
-.pv-rola { position: absolute; bottom: 5px; left: 0; width: 26px; height: 26px; animation: pvRola 9s linear infinite; }
-.pv-feno { width: 100%; height: 100%; color: color-mix(in srgb, #b8935a 75%, var(--grafite)); animation: pvGira 9s linear infinite; }
-@keyframes pvRola { 0% { left: -12%; transform: translateY(0); } 5% { left: -1.7%; transform: translateY(-9px); } 10% { left: 8.7%; transform: translateY(0); } 15% { left: 19%; transform: translateY(-6px); } 20% { left: 29.3%; transform: translateY(0); } 25% { left: 39.7%; transform: translateY(-4px); } 30% { left: 50%; transform: translateY(0); } 35% { left: 60.3%; transform: translateY(-3px); } 40% { left: 70.7%; transform: translateY(0); } 45% { left: 81%; transform: translateY(-2px); } 50% { left: 91.3%; transform: translateY(0); } 60%, 100% { left: 112%; transform: translateY(0); } }
+/* Feno: a trilha tem a largura do palco e anda por translate (% da trilha = % do palco, como o left de antes) */
+.pv-rola { position: absolute; bottom: 5px; left: 0; right: 0; height: 26px; pointer-events: none; animation: pvRola 9s linear infinite; }
+.pv-feno { display: block; width: 26px; height: 26px; color: color-mix(in srgb, #b8935a 75%, var(--grafite)); animation: pvGira 9s linear infinite; }
+@keyframes pvRola { 0% { translate: -12% 0; transform: translateY(0); } 5% { translate: -1.7% 0; transform: translateY(-9px); } 10% { translate: 8.7% 0; transform: translateY(0); } 15% { translate: 19% 0; transform: translateY(-6px); } 20% { translate: 29.3% 0; transform: translateY(0); } 25% { translate: 39.7% 0; transform: translateY(-4px); } 30% { translate: 50% 0; transform: translateY(0); } 35% { translate: 60.3% 0; transform: translateY(-3px); } 40% { translate: 70.7% 0; transform: translateY(0); } 45% { translate: 81% 0; transform: translateY(-2px); } 50% { translate: 91.3% 0; transform: translateY(0); } 60%, 100% { translate: 112% 0; transform: translateY(0); } }
 @keyframes pvGira { 0% { transform: rotate(0); } 60%, 100% { transform: rotate(1000deg); } }
-.pv-poeira { position: absolute; bottom: 3px; left: 0; width: 18px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0; filter: blur(2px); animation: pvPoeira 9s linear infinite; }
-@keyframes pvPoeira { 0%, 9.5% { opacity: 0; left: 8%; transform: scale(.4); } 10.5% { opacity: .35; left: 9%; transform: scale(1); } 14% { opacity: 0; left: 7%; transform: scale(1.7); } 19.5% { opacity: 0; left: 28.5%; transform: scale(.4); } 20.5% { opacity: .3; left: 29.5%; transform: scale(1); } 24% { opacity: 0; left: 28%; transform: scale(1.7); } 29.5% { opacity: 0; left: 49.5%; transform: scale(.4); } 30.5% { opacity: .2; left: 50.5%; transform: scale(.9); } 34% { opacity: 0; left: 49%; transform: scale(1.5); } 100% { opacity: 0; left: 49%; } }
+/* Poeira: trilha da largura do palco andando por translate; a nuvenzinha (com o blur) é o ::before e cresce por scale */
+.pv-poeira { position: absolute; bottom: 3px; left: 0; right: 0; height: 6px; pointer-events: none; opacity: 0; animation: pvPoeira 9s linear infinite; }
+.pv-poeira::before { content: ""; position: absolute; left: 0; top: 0; width: 18px; height: 6px; border-radius: 50%; background: currentColor; filter: blur(2px); animation: pvPoeiraEscala 9s linear infinite; }
+@keyframes pvPoeira { 0%, 9.5% { opacity: 0; translate: 8% 0; } 10.5% { opacity: .35; translate: 9% 0; } 14% { opacity: 0; translate: 7% 0; } 19.5% { opacity: 0; translate: 28.5% 0; } 20.5% { opacity: .3; translate: 29.5% 0; } 24% { opacity: 0; translate: 28% 0; } 29.5% { opacity: 0; translate: 49.5% 0; } 30.5% { opacity: .2; translate: 50.5% 0; } 34% { opacity: 0; translate: 49% 0; } 100% { opacity: 0; translate: 49% 0; } }
+@keyframes pvPoeiraEscala { 0%, 9.5% { transform: scale(.4); } 10.5% { transform: scale(1); } 14% { transform: scale(1.7); } 19.5% { transform: scale(.4); } 20.5% { transform: scale(1); } 24% { transform: scale(1.7); } 29.5% { transform: scale(.4); } 30.5% { transform: scale(.9); } 34% { transform: scale(1.5); } 100% { transform: scale(1.5); } }
 html[data-movimento="reduzido"] .palco-vazio * { animation: none !important; }
 .lt-palco.ativo > small { color: var(--ok); }
 .lt-alterna { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 7px 10px; border: 1px solid var(--linha); border-radius: 9px; background: var(--folha); color: var(--tinta); font-size: 13px; transition: background .15s; }
@@ -2240,13 +2251,13 @@ body.lista-escondida .rodape-sessoes { display: none; }
 .pip-clipe .pet-video .pet-nome { color: #d8cfc7; max-width: none; }
 /* Pet de carregando comendo pipoca: mastiga, balde listrado do lado e grãos voando do balde até a boca */
 .pet-video .pet-corpo { animation: petMastiga .6s ease-in-out infinite; }
-.pet-video .pet-boca { position: absolute; left: 50%; bottom: 6px; width: 8px; height: 4px; margin-left: -4px; border-radius: 0 0 5px 5px; background: #1b1b1b; animation: petBoca .6s ease-in-out infinite; }
+.pet-video .pet-boca { position: absolute; left: 50%; bottom: 6px; width: 8px; height: 4px; margin-left: -4px; border-radius: 0 0 5px 5px; background: #1b1b1b; transform-origin: 50% 100%; animation: petBoca .6s ease-in-out infinite; }
 .pet-video .pet-balde { position: absolute; right: -17px; bottom: -3px; animation: petBalde 1.8s ease-in-out infinite; }
 .pet-video .pet-grao { position: absolute; right: -11px; top: 2px; width: 5px; height: 5px; border-radius: 50%; background: #fff8e2; box-shadow: 1px 1px 0 #f0c96a inset; opacity: 0; animation: petGrao 1.8s ease-in infinite; }
 .pet-video .pet-grao.g2 { animation-delay: .6s; }
 .pet-video .pet-grao.g3 { animation-delay: 1.2s; }
 @keyframes petMastiga { 0%, 100% { transform: scale(1.05, .95); } 50% { transform: scale(.97, 1.04) translateY(-2px); } }
-@keyframes petBoca { 0%, 100% { height: 4px; } 50% { height: 1.5px; } }
+@keyframes petBoca { 0%, 100% { scale: 1 1; } 50% { scale: 1 .375; } }
 @keyframes petBalde { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
 @keyframes petGrao { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; transform: translate(-4px, -12px) scale(1); } 60% { opacity: 1; transform: translate(-17px, -6px); } 75%, 100% { opacity: 0; transform: translate(-21px, 8px) scale(.6); } }
 /* Encaixado na lateral, logo acima do player: entra crescendo e empurra a lista de conversas para cima */
@@ -3134,6 +3145,18 @@ html[data-tema-efetivo="claro"] .pet-corpo::before, html[data-tema-efetivo="clar
 /* ---------- Limites da saúde da conversa (ajuste aqui) ---------- */
 // Conversa aberta em outra janela (/?sessao=<chave>): esta janela não avisa nem é a principal
 const JANELA_SECUNDARIA = new URLSearchParams(location.search).get('sessao') || null;
+// Janela minimizada ou na bandeja: o app avisa pela ponte. No app o document.hidden fica sempre false (o
+// backgroundThrottling está desligado para os avisos chegarem), então timers e animações param por aqui
+let janelaEscondida = false;
+window.escondida = () => document.hidden || janelaEscondida;
+// Roda fn quando a janela volta a aparecer (pela ponte do app ou pelo navegador)
+const aoAparecer = (fn) => ['visibilitychange', 'painel:visibilidade'].forEach(ev => document.addEventListener(ev, () => { if (!escondida()) fn(); }));
+if (window.painelDesktop && window.painelDesktop.aoVisivel) window.painelDesktop.aoVisivel((visivel) => {
+    if (janelaEscondida === !visivel) return;
+    janelaEscondida = !visivel;
+    document.documentElement.classList.toggle('janela-escondida', janelaEscondida);
+    document.dispatchEvent(new Event('painel:visibilidade'));
+});
 // Cada janela do painel tem um id; a usada por último recebe o trecho mandado pelo editor
 const ID_JANELA = Math.random().toString(36).slice(2);
 const marcaJanelaUsada = () => { try { localStorage.setItem('painelUltimaJanela', ID_JANELA); } catch (e) { /* sem armazenamento */ } };
@@ -3335,6 +3358,7 @@ function roboHtml() {
 }
 let ultimoSorteio = null;
 setInterval(() => {
+    if (escondida()) return;
     const robos = document.querySelectorAll('.robo');
     // Sem indicador na tela: a próxima vez que o Claude trabalhar sorteia outra cena
     if (!robos.length) { if (cenaRobo) { ultimoSorteio = cenaRobo; cenaRobo = null; } return; }
@@ -3552,7 +3576,7 @@ playerMidia.addEventListener('mouseleave', () => {
     abrePlayerEm = setTimeout(() => playerMidia.classList.remove('aberto'), 300);
 });
 async function atualizaMidia() {
-    if (document.hidden || JANELA_SECUNDARIA) return;
+    if (escondida() || JANELA_SECUNDARIA) return;
     let m;
     try { m = await getPainel('/api/midia'); } catch (e) { return; }
     aplicaMidia(m);
@@ -3577,7 +3601,7 @@ async function vigiaMidia() {
     let versao = -1;
     const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     while (true) {
-        if (document.hidden) { await pausa(1000); continue; }
+        if (escondida()) { await pausa(1000); continue; }
         try {
             const m = await getPainel('/api/midia?versao=' + versao);
             aplicaMidia(m);
@@ -3624,8 +3648,8 @@ playerMidia.addEventListener('pointerdown', (ev) => {
     barra.addEventListener('pointercancel', solta);
 });
 if (!JANELA_SECUNDARIA) vigiaMidia();
-setInterval(() => { if (!playerMidia.hidden && !document.hidden) andaProgresso(); }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizaMidia(); });
+setInterval(() => { if (!playerMidia.hidden && !escondida()) andaProgresso(); }, 1000);
+aoAparecer(atualizaMidia);
 setTimeout(atualizaMidia, 0);
 
 /* ---------- Vídeo da mídia no canto (como o picture-in-picture do navegador) ---------- */
@@ -4246,8 +4270,8 @@ async function atualizaGit(forcar) {
     desenhaGit();
 }
 // Atualiza sozinho: estado a cada 5 s com a aba aberta; a cada 30 s só para o chip da branch
-setInterval(() => { if (abaLateral === 'git' && !document.hidden) atualizaGit(); }, 5000);
-setInterval(() => { if (abaLateral !== 'git') atualizaGit(); }, 30000);
+setInterval(() => { if (abaLateral === 'git' && !escondida()) atualizaGit(); }, 5000);
+setInterval(() => { if (abaLateral !== 'git' && !escondida()) atualizaGit(); }, 30000);
 const gitGruposFechados = new Set(), gitGruposAbertos = new Set();
 function totalAlteracoes(s) { return s ? s.staged.length + s.unstaged.length + s.untracked.length + s.conflitos.length : 0; }
 function desenhaGit() {
@@ -5538,6 +5562,8 @@ function tiraCarregandoInicio() {
     setTimeout(() => c.remove(), 350);
 }
 setTimeout(() => { if (!carregouInicio && document.getElementById('carregandoInicioTexto')) document.getElementById('carregandoInicioTexto').textContent = 'Ainda carregando… o servidor está demorando para responder'; }, 12000);
+// Último HTML gravado na lista: igual ao novo, o DOM não é reescrito
+let ultimoHtmlLista = '';
 async function carregaSessoes() {
     if (editandoNome || arrastandoConversa) return;
     const [sessoes, dados] = await Promise.all([
@@ -5550,9 +5576,11 @@ async function carregaSessoes() {
     dadosPainel = { favoritos: [], vinculos: {}, vinculosClear: {}, nomes: {}, arquivadas: [], grupos: [], ...dados };
     // Primeira lista chegou: o carregando sai depois que ela estiver desenhada
     if (!carregouInicio) { carregouInicio = true; requestAnimationFrame(() => requestAnimationFrame(tiraCarregandoInicio)); }
-    if (sessaoAtual && document.visibilityState === 'visible') marcaVista(sessaoAtual);
+    if (sessaoAtual && !escondida()) marcaVista(sessaoAtual);
     // Janela secundária (conversa aberta em outra janela) não avisa: a principal já avisa
     if (!JANELA_SECUNDARIA) verificaAvisos(sessoes);
+    // Janela escondida: os dados e os avisos acima bastam; a lista é desenhada quando ela voltar a aparecer
+    if (escondida()) return;
     const filtro = document.getElementById('filtro').value.toLowerCase();
     const arquivada = (s) => dadosPainel.arquivadas.includes(chaveDe(s));
     const doModo = (s) => !!s.chat === (modoApp === 'chat');
@@ -5614,8 +5642,15 @@ async function carregaSessoes() {
         for (const c of sec.cadeias) html += blocoCadeia(c);
     }
     const vazios = { ativas: 'Nenhuma conversa ativa agora.', hoje: 'Nenhuma conversa hoje.', semana: 'Nenhuma conversa nesta semana.', mes: 'Nenhuma conversa neste mês.', arquivadas: 'Nada arquivado nos últimos 7 dias.', todas: 'Nenhuma conversa encontrada.' };
-    document.getElementById('listaSessoes').innerHTML = html + (secoes.some(s => s.cadeias.length) ? '' : `<div class="vazio" style="padding:20px 18px">${vazios[abaSessoes]}</div>`);
-    marcaAreasDeGrupo();
+    const lista = document.getElementById('listaSessoes');
+    const htmlLista = html + (secoes.some(s => s.cadeias.length) ? '' : `<div class="vazio" style="padding:20px 18px">${vazios[abaSessoes]}</div>`);
+    // Nada mudou e ninguém mexeu na lista por fora (renomeando, arrastando): não reescreve o DOM
+    if (htmlLista !== ultimoHtmlLista || !lista.firstChild || lista.querySelector('input, .saindo-do-grupo, .alvo-soltar, .alvo-soltar-depois, .alvo-soltar-area')) {
+        lista.innerHTML = htmlLista;
+        ultimoHtmlLista = htmlLista;
+        marcaAreasDeGrupo();
+        marcaPrecisa();
+    }
     // Janela secundária: a sessão abriu antes de saber qual é a pasta do Chat; acerta o modo e redesenha a lista
     if (sessaoAtual && ehChatChave(sessaoAtual) !== (modoApp === 'chat')) { aplicaModo(ehChatChave(sessaoAtual) ? 'chat' : 'codigo'); return carregaSessoes(); }
     if (grupoRecemAberto) {
@@ -5792,6 +5827,7 @@ function comecaRenomear(chave) {
         if (terminou) return;
         terminou = true;
         editandoNome = false;
+        ultimoHtmlLista = '';
         if (salvar) {
             try { await api('/api/renomear', { chave, nome: campo.value }); recado(campo.value.trim() ? 'Nome salvo' : 'Voltou ao nome automático'); }
             catch (e) { recado(e.message); }
@@ -8632,7 +8668,7 @@ document.addEventListener('click', (ev) => {
     setTimeout(() => corpo.classList.remove('pet-toque'), 600);
 });
 setInterval(() => {
-    if (document.hidden) return;
+    if (escondida()) return;
     const lista = document.querySelectorAll('.pets .pet[data-pet-pers]');
     if (!lista.length) return;
     const pet = lista[Math.floor(Math.random() * lista.length)];
@@ -8694,7 +8730,7 @@ function comecaDanca() {
 setInterval(() => {
     if (fimDanca && Date.now() >= fimDanca) paraDanca();
     // Sem música (ou com a janela escondida): para e recomeça a contagem quando voltar a tocar
-    if (document.hidden || !musicaTocando()) { if (fimDanca) paraDanca(); proximaDanca = 0; return; }
+    if (escondida() || !musicaTocando()) { if (fimDanca) paraDanca(); proximaDanca = 0; return; }
     if (!document.querySelector('.pets .pet:not(.pet-tarefa)')) return;
     if (!proximaDanca) proximaDanca = Date.now() + (20 + Math.random() * 40) * 1000;
     if (!fimDanca && Date.now() >= proximaDanca) { comecaDanca(); proximaDanca = Date.now() + (60 + Math.random() * 120) * 1000; }
@@ -8870,7 +8906,7 @@ function verificaAvisos(sessoes) {
         estadosAnteriores.set(chave, agora);
         if (!notificar || !antes || antes === agora) continue;
         // Só avisa se você não está olhando para essa conversa agora
-        if (!document.hidden && sessaoAtual === chave) continue;
+        if (!escondida() && sessaoAtual === chave) continue;
         let texto = null;
         if (agora === 'pergunta') texto = 'Fez uma pergunta e está esperando você.';
         else if (antes === 'trabalhando' && agora === 'respondeu') texto = 'Terminou de responder.';
@@ -9559,17 +9595,51 @@ function desenhaCompositor() {
         : `Escreva para o ${modeloCurto(d.modelo)} nesta conversa`;
     document.getElementById('btnEnviar').title = rodandoAqui ? 'Comentar no meio do trabalho (Ctrl + Enter)' : 'Enviar (Ctrl + Enter)';
 
-    // Avisa nas outras sessões que alguma precisa de você
+    ultimoTitulo = marcaPrecisa();
+    atualizaTitulo();
+}
+// Avisa nas outras sessões que alguma precisa de você (a lista redesenhada também chama); devolve quantas
+function marcaPrecisa() {
     const precisam = estadoChat.filter(c => c.pendentes.length && c.sessionId);
     document.querySelectorAll('.sessao').forEach(el => el.classList.toggle('precisa', precisam.some(c => el.dataset.chave.endsWith('/' + c.sessionId))));
-    ultimoTitulo = precisam.length;
-    atualizaTitulo();
+    return precisam.length;
 }
 
 async function atualizaChat() {
     try {
         estadoChat = await (await fetch('/api/chat/estado')).json();
     } catch (e) { return; }
+    await aplicaEstadoChat();
+}
+// A janela principal não pergunta de 1 em 1 s: pergunta "mudou desde a versão N?" e o servidor só responde quando
+// muda (ou em 20 s). Um laço só, em ordem: o que muda enquanto aplica vem na próxima volta, nada se perde
+let chatPendente = false;
+async function vigiaChat() {
+    let versao = -1;
+    const pausa = (ms) => new Promise(r => setTimeout(r, ms));
+    while (true) {
+        try {
+            const r = await getPainel('/api/chat/estado?versao=' + versao);
+            if (!r || !Array.isArray(r.conversas)) { versao = -1; await pausa(2000); continue; }
+            versao = r.versao;
+            estadoChat = r.conversas;
+            // Escondida: guarda e aplica quando voltar a aparecer (os avisos saem pela lista, que segue rodando)
+            if (escondida()) { chatPendente = true; continue; }
+            chatPendente = false;
+            await aplicaEstadoChat();
+        } catch (e) { versao = -1; await pausa(2000); }
+    }
+}
+// Estado do chat chegou (pergunta direta, aviso do servidor ou a janela voltando): um por vez. O que chega enquanto
+// um roda pede outra volta no fim (com o estadoChat mais novo), para a conversa nova não abrir duas vezes
+let aplicandoChat = null, reaplicarChat = false;
+function aplicaEstadoChat() {
+    if (aplicandoChat) { reaplicarChat = true; return aplicandoChat; }
+    aplicandoChat = (async () => { do { reaplicarChat = false; await aplicaEstadoChatAgora(); } while (reaplicarChat); })()
+        .finally(() => { aplicandoChat = null; });
+    return aplicandoChat;
+}
+async function aplicaEstadoChatAgora() {
     await acompanhaLimpeza();
     // Conversa nova: assim que o Claude Code cria a sessão, abre ela
     if (chaveNova) {
@@ -9764,7 +9834,7 @@ let esperaSkills = 0;
 document.getElementById('mensagem').addEventListener('input', () => { clearTimeout(esperaSkills); esperaSkills = setTimeout(desenhaSkills, 350); });
 new ResizeObserver(() => { clearTimeout(esperaSkills); esperaSkills = setTimeout(desenhaSkills, 200); }).observe(document.getElementById('compositor'));
 // Trocou de conversa (outra pasta): recarrega as skills do projeto dela
-setInterval(() => { const cwd = pastaDaConversa() || ''; if (cwd !== pastaSkills) { pastaSkills = cwd; assinaturaSkills = ''; desenhaSkills(); } }, 2000);
+setInterval(() => { if (escondida()) return; const cwd = pastaDaConversa() || ''; if (cwd !== pastaSkills) { pastaSkills = cwd; assinaturaSkills = ''; desenhaSkills(); } }, 2000);
 // Bolinha do contexto: compacta a conversa (/compact) sem perder o rascunho da caixa
 document.getElementById('chipContexto').addEventListener('click', async () => {
     const campo = document.getElementById('mensagem');
@@ -11606,7 +11676,7 @@ function mostraPendenteExt(p) {
         document.getElementById('toastsExt').appendChild(t);
         // Sem botão, some sozinho (como no VS Code); com botão, fica até a pessoa escolher
         if (!p.dados.botoes.length) setTimeout(() => { if (t.isConnected) respondeExt(p.id, null); }, 9000);
-        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+        if (escondida() && 'Notification' in window && Notification.permission === 'granted') {
             const n = new Notification(extNome(p.extId), { body: p.dados.texto, tag: 'ext-' + p.id });
             n.onclick = () => { window.painelDesktop?.mostrar?.(); window.focus(); n.close(); };
         }
@@ -11629,7 +11699,7 @@ function proximaPerguntaExt() {
     }
     j.hidden = false;
     (caixa.querySelector('input') || caixa.querySelector('.principal') || caixa.querySelector('button')).focus();
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    if (escondida() && 'Notification' in window && Notification.permission === 'granted') {
         const n = new Notification(extNome(p.extId), { body: p.dados.titulo || p.dados.texto || 'Esperando você', tag: 'ext-' + p.id });
         n.onclick = () => { window.painelDesktop?.mostrar?.(); window.focus(); n.close(); };
     }
@@ -11935,6 +12005,7 @@ requestAnimationFrame(posicionaAlcas);
 
 // Relógio do indicador vivo (corre mesmo quando a tela não é redesenhada)
 setInterval(() => {
+    if (escondida()) return;
     document.querySelectorAll('.decorrido[data-desde]').forEach(el => {
         const inicio = Date.parse(el.dataset.desde);
         if (!inicio) return;
@@ -11952,9 +12023,14 @@ carregaSessoes();
 const umPorVez = (fn) => { let rodando = false; return async (...args) => { if (rodando) return; rodando = true; try { return await fn(...args); } finally { rodando = false; } }; };
 setInterval(umPorVez(carregaSessoes), 5000);
 const atualizaSessaoCiclo = umPorVez(() => atualizaSessao(false));
-setInterval(() => { if (!document.hidden) atualizaSessaoCiclo(); }, 2000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizaSessao(false); });
-setInterval(umPorVez(atualizaChat), 1000);
+setInterval(() => { if (!escondida()) atualizaSessaoCiclo(); }, 2000);
+// Voltou a aparecer: põe a tela em dia na hora (conversa aberta, lista e o estado do chat guardado enquanto escondida)
+aoAparecer(() => { atualizaSessao(false); carregaSessoes(); if (chatPendente) { chatPendente = false; aplicaEstadoChat(); } });
+// Estado do chat: a janela principal espera o servidor avisar; a secundária pergunta de 1 em 1 s (cada espera
+// ocupa uma das 6 conexões do navegador, que são divididas entre todas as janelas)
+if (JANELA_SECUNDARIA) setInterval(umPorVez(atualizaChat), 1000); else vigiaChat();
+// Conversa nova demorando para abrir: o aviso "está demorando" depende do relógio, não de mudança no estado
+setInterval(() => { if (chaveNova && iniciando && !iniciando.erro && !escondida()) mostraIniciando(); }, 1000);
 
 // Visual minimalista: detalhes da conversa e painel lateral começam escondidos; a escolha fica guardada
 (function () {

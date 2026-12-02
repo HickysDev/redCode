@@ -3,6 +3,14 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '1.0.30', data: '2026-12-02', itens: [
+            'Mais leve parado e minimizado: com a janela minimizada ou na bandeja, as animações e as atualizações da tela param (os avisos de conversa continuam saindo), e com ela aberta a lista só é redesenhada quando algo muda',
+            'Conversas atualizadas sem perguntar ao servidor a cada segundo: ele avisa a tela quando o estado muda',
+            'Animações dos pets e da tela vazia mais leves, e o vídeo no canto confere com menos frequência quando não há vídeo',
+            'Com a janela escondida, os avisos da conversa aberta e das extensões agora aparecem',
+        ],
+    },
+    {
         versao: '1.0.29', data: '2026-11-27', itens: [
             'Servidores remotos (SSH): em Configurações › Código › Servidores remotos, adicione um servidor Linux e clique em Preparar (a senha é pedida uma vez e não fica guardada; o Red Code instala a chave dele e o Claude Code lá). Depois escolha o servidor em Projeto ao começar uma conversa: o Claude roda no servidor, a conversa aparece na lista com o selo 🖧 e o terminal abre lá',
             'Tasks: o painel Agora pode ser minimizado, e o andamento dos processos longos aparece num cartão ao lado das Tasks (clique para abrir o arquivo)',
