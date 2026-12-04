@@ -357,7 +357,9 @@ async function enviar({ cwd, sessao, texto, modelo, esforco, modo, imagens = [],
         canUseTool: criaPermissao(conversa),
     };
     conversa.fila.push(mensagemUsuario(texto, imagens));
-    if (env) opcoes.env = env;
+    // Claude Notifier (hook do usuário) desligado nas conversas do Red Code: ele toca o som esperando acabar e lê o
+    // transcript antes de entregar a pergunta, que chegava aqui 10 a 30 s depois. O aviso vem do próprio Red Code
+    opcoes.env = { ...(env || process.env), CLAUDE_NOTIFIER_DISABLE: '1' };
     conversa.q = query({ prompt: conversa.fila, options: opcoes });
     conversas.set(conversa.chave, conversa);
 

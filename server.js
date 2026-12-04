@@ -447,6 +447,14 @@ function processaRegistro(estado, r, origem) {
         if (!r.isSidechain) estado.esperaModelo = r.timestamp;
         // Aviso do sistema sobre tarefa/agente (<task-notification>): não é mensagem sua
         const textoBruto = typeof msg.content === 'string' ? msg.content : ((msg.content || []).find(b => b.type === 'text') || {}).text || '';
+        // Saída de comando local (/compact, /model, /clear...): o Claude Code grava como mensagem sua, mas o modelo não
+        // responde a ela. Fecha o turno em vez de a conversa ficar "Pensando…" (até 15 min, renovados a cada gravação)
+        if (!r.isSidechain && /^\s*<local-command-(stdout|stderr)>/.test(textoBruto)) {
+            estado.esperaModelo = null;
+            estado.turnoEncerrado = true;
+            estado.fimTurno = r.timestamp;
+            return;
+        }
         if (/^\s*<task-notification>/.test(textoBruto)) {
             const campo = (nome) => ((textoBruto.match(new RegExp(`<${nome}>([\\s\\S]*?)</${nome}>`)) || [])[1] || '').trim();
             const situacao = campo('status');
@@ -2736,7 +2744,8 @@ async function rotaChat(req, res, url) {
             // mensagem entra na fila dele.
             // Respondendo pelo painel: a mensagem entra como comentário no meio do trabalho
             const vivaNoPainel = chat.vivaNaSessao(corpo.sessao);
-            if (!vivaNoPainel && detalhe.pergunta) {
+            // assumirPergunta: a tela viu a pergunta parada (sem ninguém trabalhando) e manda a mensagem como resposta
+            if (!vivaNoPainel && detalhe.pergunta && !(corpo.assumirPergunta && !detalhe.ativa)) {
                 return responde(res, 409, { erro: 'Esta conversa fez uma pergunta em outro lugar (provavelmente no VS Code). Responda lá antes de escrever aqui.' });
             }
             if (!vivaNoPainel && detalhe.ativa) {

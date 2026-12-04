@@ -3,6 +3,14 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '1.0.31', data: '2026-12-04', itens: [
+            'Perfis mais claros: em Configurações › Perfis, cada perfil é uma linha com a conta do Claude e a identidade do Git para trocar ali mesmo, com uma bolinha âmbar quando falta o login (e o botão Entrar ao lado). Embaixo, as contas e identidades mostram em quais perfis cada uma é usada, para saber o que muda antes de apagar',
+            'Pergunta parada não trava mais a caixa de texto: quando o Claude fica esperando sua resposta e ninguém está trabalhando, o que você escrever passa a valer como a resposta',
+            'Pergunta do Claude aparece na hora: o Claude Notifier fica desligado nas conversas do Red Code, que mostram a pergunta sem o atraso de 10 a 30 segundos',
+            'Fim do "Pensando…" preso depois do /compact: a saída de comandos como /compact, /model e /clear fecha o turno em vez de a conversa parecer estar pensando',
+        ],
+    },
+    {
         versao: '1.0.30', data: '2026-12-02', itens: [
             'Mais leve parado e minimizado: com a janela minimizada ou na bandeja, as animações e as atualizações da tela param (os avisos de conversa continuam saindo), e com ela aberta a lista só é redesenhada quando algo muda',
             'Conversas atualizadas sem perguntar ao servidor a cada segundo: ele avisa a tela quando o estado muda',

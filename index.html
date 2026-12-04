@@ -2337,45 +2337,46 @@ body.com-player .uso-plano:not(.minimizado) { bottom: calc(116px + var(--altura-
 .perfil-campo input[type="color"] { height: 34px; padding: 2px; }
 .perfil-check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
 .perfil-ajuda { color: var(--grafite); font-size: 11.5px; margin-top: -6px; }
-/* Perfis: um cartão por perfil com o espaço do Claude e o do Git lado a lado */
-.perfil-cartao2 { border: 1px solid var(--linha); border-radius: 12px; background: var(--folha); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.perfil-cartao2.atual { border-color: color-mix(in srgb, var(--ok) 55%, var(--linha)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 10%, transparent); }
-.perfil-topo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.perfil-vagas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.vaga { border: 1px solid var(--linha); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: var(--papel); min-width: 0; }
-.vaga.falta { border-style: dashed; border-color: color-mix(in srgb, var(--atencao) 60%, var(--linha)); }
-.vaga-cab { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
-.vaga-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--realce); color: var(--tinta); }
-.vaga-estado { margin-left: auto; font-size: 11px; padding: 1px 7px; border-radius: 8px; border: 1px solid var(--linha); color: var(--grafite); }
-.vaga.ok .vaga-estado { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
-.vaga.falta .vaga-estado { color: var(--atencao); border-color: color-mix(in srgb, var(--atencao) 45%, transparent); }
-.vaga-quem { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.vaga-email { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vaga-vazio { font-size: 13px; color: var(--grafite); }
-.vaga-quem small { color: var(--grafite); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vaga-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; }
-/* Escolher conta/identidade: linha própria embaixo (alinha entre os dois cartões), seta do app e reticências */
-.vaga-escolhe { flex: 1 1 100%; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 28px 0 9px; font: 12px var(--sans); color: var(--tinta); border: 1px solid var(--linha); border-radius: 8px; background: var(--folha) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%238a8a8a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px; -webkit-appearance: none; appearance: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+/* Perfis: tabela com a conta do Claude e a identidade do Git de cada perfil; embaixo, o inventário com "usada em" */
+.perfil-tabela-rolagem { flex: none; overflow-x: auto; border: 1px solid var(--linha); border-radius: 12px; background: var(--folha); margin: 10px 0; }
+.perfil-tabela { width: 100%; border-collapse: collapse; }
+.perfil-tabela th { text-align: left; padding: 9px 12px; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--grafite); border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.perfil-tabela th svg { vertical-align: -2px; margin-right: 4px; }
+.perfil-tabela td { padding: 10px 12px; border-top: 1px solid var(--linha); vertical-align: middle; }
+.perfil-tabela tbody tr:first-child td { border-top: 0; }
+.perfil-tabela tr.atual { background: color-mix(in srgb, var(--ok) 7%, transparent); }
+.perfil-linha-nome { display: flex; align-items: center; gap: 10px; min-width: 120px; }
+.perfil-celula { display: flex; align-items: center; gap: 8px; }
+.perfil-celula .vaga-escolhe { flex: 1 1 0; width: 0; min-width: 110px; }
+.perfil-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.perfil-ponto.falta { background: var(--atencao); }
+.perfil-tabela .perfil-acoes { justify-content: flex-start; max-width: 150px; }
+.perfil-tabela .mini, .perfil-inventario .mini { height: 28px; box-sizing: border-box; padding: 0 10px; border-color: var(--linha); white-space: nowrap; }
+.perfil-tabela .mini:hover, .perfil-inventario .mini:hover { background: var(--realce); color: var(--tinta); }
+.perfil-tabela .mini.principal, .perfil-inventario .mini.principal { background: var(--voce); border-color: var(--voce); color: #fff; font-weight: 600; }
+.perfil-tabela .mini.principal:hover, .perfil-inventario .mini.principal:hover { filter: brightness(1.08); }
+.perfil-inventario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.perfil-inv { border: 1px solid var(--linha); border-radius: 12px; background: var(--folha); padding: 10px 14px; min-width: 0; }
+.perfil-inv h4 { margin: 0 0 4px; font-size: 13px; }
+.perfil-inv { flex: none; }
+.perfil-inv .item-config { flex-direction: column; align-items: stretch; gap: 6px; padding: 9px 0; }
+.perfil-inv .botoes-config { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Escolher conta/identidade: seletor dentro da célula da tabela, com a seta do app e reticências */
+.vaga-escolhe { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 28px 0 9px; font: 12px var(--sans); color: var(--tinta); border: 1px solid var(--linha); border-radius: 8px; background: var(--folha) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%238a8a8a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px; -webkit-appearance: none; appearance: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .vaga-escolhe:hover { border-color: color-mix(in srgb, var(--tinta) 28%, var(--linha)); }
 .vaga-escolhe:focus-visible { outline: none; border-color: var(--voce); box-shadow: 0 0 0 2px color-mix(in srgb, var(--voce) 22%, transparent); }
 .vaga-escolhe option { background: var(--folha); color: var(--tinta); }
-.vaga-acoes .mini { height: 28px; box-sizing: border-box; padding: 0 10px; border-color: var(--linha); }
-.vaga-acoes .mini:hover { background: var(--realce); color: var(--tinta); }
 .limite-esforco { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--grafite); white-space: nowrap; }
 .config-agente-acoes .limite-esforco + .mini.perigo { margin-left: 4px; }
 .limite-esforco select { flex: none; width: 118px; height: 28px; box-sizing: border-box; padding: 0 28px 0 9px; font: 12.5px var(--sans); color: var(--tinta); border: 1px solid var(--linha); border-radius: 8px; background: var(--folha) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%238a8a8a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px; -webkit-appearance: none; appearance: none; cursor: pointer; }
 .limite-esforco select:focus-visible { outline: none; border-color: var(--voce); box-shadow: 0 0 0 2px color-mix(in srgb, var(--voce) 22%, transparent); }
 .limite-esforco select option { background: var(--folha); color: var(--tinta); }
 .esforco-limitado { color: var(--atencao); }
-.perfil-cartao2 .mini.principal { background: var(--voce); border-color: var(--voce); color: #fff; font-weight: 600; }
-.perfil-cartao2 .mini.principal:hover { filter: brightness(1.08); }
-.perfil-cadastro { margin-top: 18px; }
 .selo-conta { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 7px; font: 600 10.5px var(--sans); color: var(--voce); border: 1px solid color-mix(in srgb, var(--voce) 45%, transparent); background: color-mix(in srgb, var(--voce) 8%, transparent); vertical-align: 1px; white-space: nowrap; }
 .perfil-cadastro-novos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--linha); }
-.perfil-cadastro summary { cursor: pointer; font-size: 12.5px; color: var(--grafite); }
 .perfil-espera { background: color-mix(in srgb, var(--atencao) 10%, transparent); padding: 8px 10px; border-radius: 8px; }
 .login-passos { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; }
-@media (max-width: 900px) { .perfil-vagas { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .perfil-inventario { grid-template-columns: 1fr; } }
 .marca-acoes #btnNotificar, .marca-acoes #btnAjuda { opacity: .55; }
 .marca:hover .marca-acoes #btnNotificar, .marca:hover .marca-acoes #btnAjuda { opacity: 1; }
 .marca .marca-acoes button, #btnVisual, #btnEsconderLista { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 6px; background: none; border: 0; color: var(--grafite); font-size: 14px; line-height: 1; }
@@ -8212,49 +8213,46 @@ SECOES_CONFIG.perfis = async () => {
     perfisTela = r;
     const conta = (id) => r.contas.find(x => x.id === id) || r.contas[0];
     const ident = (id) => r.identidades.find(x => x.id === id) || r.identidades[0];
-    // Espaço do Claude no cartão: quem está conectado, entrar/trocar e escolher outra conta
-    const vagaClaude = (p) => {
+    // Perfis que usam cada conta e cada identidade: mostra o que muda antes de apagar
+    const usadaEm = (campo, id) => { const nomes = r.perfis.filter(p => p[campo] === id).map(p => esc(p.nome)); return nomes.length ? 'usada em: ' + nomes.join(', ') : 'sem perfil'; };
+    // Célula do Claude: bolinha de estado, seletor da conta e Entrar quando falta o login
+    const celulaClaude = (p) => {
         const c = conta(p.claude);
         const opcoes = r.contas.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}${x.email ? ' · ' + esc(x.email) : ''}</option>`).join('');
-        return `<div class="vaga ${c.logada ? 'ok' : 'falta'}">
-            <div class="vaga-cab"><span class="vaga-ic">${ICONE_CLAUDE_VAGA}</span><b>Claude</b><span class="vaga-estado">${c.logada ? 'conectado' : 'sem login'}</span></div>
-            <div class="vaga-quem">${c.logada && c.email ? `<span class="vaga-email">${esc(c.email)}</span>${c.organizacao ? `<small>${esc(c.organizacao)}</small>` : ''}` : `<span class="vaga-vazio">${c.logada ? 'conectado' : 'Nenhuma conta conectada'}</span>`}<small>conta: ${esc(c.nome)}${c.id === 'padrao' ? ' (a de sempre, também usada no VS Code)' : ''}</small></div>
-            <div class="vaga-acoes"><button class="mini ${c.logada ? '' : 'principal'}" data-vaga-claude-entrar="${esc(c.id)}">${c.logada ? 'Trocar de conta' : 'Entrar'}</button>
-                ${true ? `<select class="vaga-escolhe" data-vaga-claude="${esc(p.id)}" aria-label="Conta do Claude deste perfil">${opcoes}<option value="__nova">+ Nova conta…</option></select>` : ''}</div>
-        </div>`;
+        return `<div class="perfil-celula"><span class="perfil-ponto ${c.logada ? '' : 'falta'}" title="${c.logada ? 'conectado' : 'sem login'}"></span>
+            <select class="vaga-escolhe" data-vaga-claude="${esc(p.id)}" title="${esc(c.nome)}${c.email ? ' · ' + esc(c.email) : ''}" aria-label="Conta do Claude do perfil ${esc(p.nome)}">${opcoes}<option value="__nova">+ Nova conta…</option></select>
+            ${c.logada ? '' : `<button class="mini principal" data-vaga-claude-entrar="${esc(c.id)}">Entrar</button>`}</div>`;
     };
-    const vagaGit = (p) => {
+    const celulaGit = (p) => {
         const g = ident(p.git);
         const opcoes = r.identidades.map(x => `<option value="${esc(x.id)}" ${x.id === g.id ? 'selected' : ''}>${esc(x.nome)}${x.email ? ' · ' + esc(x.email) : ''}</option>`).join('');
-        const github = g.id === 'padrao' ? 'login do GitHub de sempre' : g.usuarioGithub ? `GitHub @${esc(g.usuarioGithub)} · ${g.logada ? 'conectado' : 'sem login'}` : 'sem GitHub';
-        return `<div class="vaga ${g.id === 'padrao' || g.logada || !g.usuarioGithub ? 'ok' : 'falta'}">
-            <div class="vaga-cab"><span class="vaga-ic">${ICONE_GIT_VAGA}</span><b>Git</b><span class="vaga-estado">${g.id === 'padrao' ? 'de sempre' : g.logada ? 'conectado' : g.usuarioGithub ? 'sem login' : 'só commits'}</span></div>
-            <div class="vaga-quem">${g.usuario || g.email ? `<span class="vaga-email">${esc(g.usuario || '')}${g.email ? ` &lt;${esc(g.email)}&gt;` : ''}</span>` : '<span class="vaga-vazio">sem nome e e-mail</span>'}<small>${github}</small></div>
-            <div class="vaga-acoes">${g.id !== 'padrao' && g.usuarioGithub ? `<button class="mini ${g.logada ? '' : 'principal'}" data-vaga-git-entrar="${esc(g.id)}">${g.logada ? 'Entrar de novo' : 'Entrar no GitHub'}</button>` : ''}${g.id !== 'padrao' ? `<button class="mini" data-ident-editar="${esc(g.id)}">Editar</button>` : ''}
-                ${true ? `<select class="vaga-escolhe" data-vaga-git="${esc(p.id)}" aria-label="Identidade do Git deste perfil">${opcoes}<option value="__nova">+ Nova identidade…</option></select>` : ''}</div>
-        </div>`;
+        const falta = g.id !== 'padrao' && g.usuarioGithub && !g.logada;
+        return `<div class="perfil-celula"><span class="perfil-ponto ${falta ? 'falta' : ''}" title="${falta ? 'GitHub sem login' : g.usuarioGithub ? 'GitHub conectado' : 'só commits'}"></span>
+            <select class="vaga-escolhe" data-vaga-git="${esc(p.id)}" title="${esc(g.nome)}${g.email ? ' · ' + esc(g.email) : ''}" aria-label="Identidade do Git do perfil ${esc(p.nome)}">${opcoes}<option value="__nova">+ Nova identidade…</option></select>
+            ${falta ? `<button class="mini principal" data-vaga-git-entrar="${esc(g.id)}">Entrar no GitHub</button>` : ''}</div>`;
     };
-    const cartao = (p) => `<div class="perfil-cartao2 ${p.id === r.ativo ? 'atual' : ''}">
-            <div class="perfil-topo">${bolinhaPerfil(p, 30)}<div class="perfil-info"><b>${esc(p.nome)}</b><small>${p.id === r.ativo ? 'em uso agora' : r.pendente === p.id ? 'entra quando nada estiver rodando' : p.id === 'padrao' ? 'o Red Code de sempre' : 'clique em Usar para trocar'}</small></div>
-                <div class="perfil-acoes">${p.id === r.ativo ? '<span class="etiqueta">em uso</span>' : `<button class="mini principal" data-perfil-usar="${esc(p.id)}">Usar este perfil</button>`}
-                    ${p.id !== 'padrao' ? `<button class="mini" data-perfil-editar="${esc(p.id)}" title="Nome e cor">Editar</button>${p.id !== r.ativo && r.pendente !== p.id ? `<button class="mini perigo" data-perfil-apagar="${esc(p.id)}">Apagar</button>` : ''}` : ''}</div></div>
-            <div class="perfil-vagas">${vagaClaude(p)}${vagaGit(p)}</div>
-        </div>`;
+    const linhaPerfil = (p) => `<tr class="${p.id === r.ativo ? 'atual' : ''}">
+            <td><div class="perfil-linha-nome">${bolinhaPerfil(p, 28)}<div class="perfil-info"><b>${esc(p.nome)}</b>${p.id === r.ativo ? '<small>em uso agora</small>' : r.pendente === p.id ? '<small>entra quando nada estiver rodando</small>' : p.id === 'padrao' ? '<small>o Red Code de sempre</small>' : ''}</div></div></td>
+            <td>${celulaClaude(p)}</td>
+            <td>${celulaGit(p)}</td>
+            <td><div class="perfil-acoes">${p.id === r.ativo ? '<span class="etiqueta">em uso</span>' : `<button class="mini principal" data-perfil-usar="${esc(p.id)}">Usar</button>`}
+                ${p.id !== 'padrao' ? `<button class="mini" data-perfil-editar="${esc(p.id)}" title="Nome e cor">Editar</button>${p.id !== r.ativo && r.pendente !== p.id ? `<button class="mini perigo" data-perfil-apagar="${esc(p.id)}">Apagar</button>` : ''}` : ''}</div></td></tr>`;
     // Contas e identidades: as de sempre também aparecem; "Tornar padrão" liga ao perfil Padrão
     const perfilPadrao = r.perfis.find(p => p.id === 'padrao') || {};
-    const linhaConta = (c) => `<div class="item-config"><span class="nome-config">Claude · ${esc(c.nome)}${c.id === perfilPadrao.claude ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${c.id === 'padrao' ? 'a pasta de sempre (~/.claude), também usada no VS Code · ' : ''}${c.logada ? esc(c.email || 'conectado') : 'sem login'}</small></span>
-            <span class="botoes-config">${c.id !== perfilPadrao.claude ? `<button class="mini" data-tornar-padrao="claude" data-id="${esc(c.id)}" title="O perfil Padrão passa a usar esta conta do Claude">Tornar padrão</button>` : ''}${c.id !== 'padrao' ? `<button class="mini" data-conta-renomear="${esc(c.id)}">Renomear</button><button class="mini perigo" data-conta-apagar="${esc(c.id)}">Apagar</button>` : ''}</span></div>`;
-    const linhaIdent = (g) => `<div class="item-config"><span class="nome-config">Git · ${esc(g.nome)}${g.id === perfilPadrao.git ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${g.id === 'padrao' ? 'o ~/.gitconfig e o login do GitHub de sempre · ' : ''}${esc(g.usuario || '')}${g.email ? ' &lt;' + esc(g.email) + '&gt;' : ''}${g.usuarioGithub ? ' · @' + esc(g.usuarioGithub) : ''}</small></span>
-            <span class="botoes-config">${g.id !== perfilPadrao.git ? `<button class="mini" data-tornar-padrao="git" data-id="${esc(g.id)}" title="O perfil Padrão passa a usar esta identidade do Git">Tornar padrão</button>` : ''}${g.id !== 'padrao' ? `<button class="mini" data-ident-editar="${esc(g.id)}">Editar</button><button class="mini perigo" data-ident-apagar="${esc(g.id)}">Apagar</button>` : ''}</span></div>`;
-    const cadastro = `<details class="perfil-cadastro" open><summary>Contas e identidades cadastradas</summary>
-        <p class="nota">"Conta padrão" e "Git padrão" são os de sempre, de antes dos perfis. "Tornar padrão" escolhe qual conta e qual identidade o perfil Padrão usa.</p>
-        ${r.contas.map(linhaConta).join('')}${r.identidades.map(linhaIdent).join('')}
-        <div class="perfil-cadastro-novos"><button class="mini" data-cadastro-nova-conta title="Cria uma conta do Claude com pasta própria e abre o login dela">+ Nova conta do Claude</button><button class="mini" data-cadastro-nova-ident title="Nome, e-mail dos commits e usuário do GitHub">+ Nova identidade do Git</button></div></details>`;
+    const linhaConta = (c) => `<div class="item-config"><span class="nome-config">${esc(c.nome)}${c.id === perfilPadrao.claude ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${c.id === 'padrao' ? 'a pasta de sempre (~/.claude), também usada no VS Code · ' : ''}${c.logada ? esc(c.email || 'conectado') : 'sem login'} · ${usadaEm('claude', c.id)}</small></span>
+            <span class="botoes-config"><button class="mini ${c.logada ? '' : 'principal'}" data-vaga-claude-entrar="${esc(c.id)}">${c.logada ? 'Entrar de novo' : 'Entrar'}</button>${c.id !== perfilPadrao.claude ? `<button class="mini" data-tornar-padrao="claude" data-id="${esc(c.id)}" title="O perfil Padrão passa a usar esta conta do Claude">Tornar padrão</button>` : ''}${c.id !== 'padrao' ? `<button class="mini" data-conta-renomear="${esc(c.id)}">Renomear</button><button class="mini perigo" data-conta-apagar="${esc(c.id)}">Apagar</button>` : ''}</span></div>`;
+    const linhaIdent = (g) => `<div class="item-config"><span class="nome-config">${esc(g.nome)}${g.id === perfilPadrao.git ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${g.id === 'padrao' ? 'o ~/.gitconfig e o login do GitHub de sempre · ' : ''}${esc(g.usuario || '')}${g.email ? ' &lt;' + esc(g.email) + '&gt;' : ''}${g.usuarioGithub ? ' · @' + esc(g.usuarioGithub) : ''} · ${usadaEm('git', g.id)}</small></span>
+            <span class="botoes-config">${g.id !== 'padrao' && g.usuarioGithub ? `<button class="mini ${g.logada ? '' : 'principal'}" data-vaga-git-entrar="${esc(g.id)}">${g.logada ? 'Entrar de novo' : 'Entrar no GitHub'}</button>` : ''}${g.id !== perfilPadrao.git ? `<button class="mini" data-tornar-padrao="git" data-id="${esc(g.id)}" title="O perfil Padrão passa a usar esta identidade do Git">Tornar padrão</button>` : ''}${g.id !== 'padrao' ? `<button class="mini" data-ident-editar="${esc(g.id)}">Editar</button><button class="mini perigo" data-ident-apagar="${esc(g.id)}">Apagar</button>` : ''}</span></div>`;
+    const inventario = `<div class="perfil-inventario">
+        <div class="perfil-inv"><h4>Contas do Claude</h4>${r.contas.map(linhaConta).join('')}
+            <div class="perfil-cadastro-novos"><button class="mini" data-cadastro-nova-conta title="Cria uma conta do Claude com pasta própria e abre o login dela">+ Nova conta do Claude</button></div></div>
+        <div class="perfil-inv"><h4>Identidades do Git</h4>${r.identidades.map(linhaIdent).join('')}
+            <div class="perfil-cadastro-novos"><button class="mini" data-cadastro-nova-ident title="Nome, e-mail dos commits e usuário do GitHub">+ Nova identidade do Git</button></div></div></div>`;
     return '<h3 class="config-titulo">Perfis</h3>'
-        + '<p class="nota">Cada perfil junta uma conta do Claude e uma identidade do Git, como os perfis do navegador. Escolha em cada cartão quem fica ligado a quem; o seletor ao lado do logo troca de perfil.</p>'
+        + '<p class="nota">Cada perfil junta uma conta do Claude e uma identidade do Git, como os perfis do navegador. Troque a conta ou a identidade na própria linha; o seletor ao lado do logo troca de perfil. Bolinha âmbar: falta o login. "Conta padrão" e "Git padrão" são os de sempre, de antes dos perfis.</p>'
         + (r.comLancador ? '' : '<p class="nota perfil-sem">Este Red Code não foi aberto pelo app: dá para montar os perfis, mas trocar de perfil só funciona abrindo pelo app.</p>')
         + (r.pendente ? `<p class="nota perfil-espera">Troca para <b>${esc((r.perfis.find(p => p.id === r.pendente) || {}).nome || r.pendente)}</b> esperando: ${plural(r.segurando.conversas, 'conversa rodando', 'conversas rodando')}, ${plural(r.segurando.terminais, 'terminal aberto', 'terminais abertos')}. <button class="mini" data-perfil-cancelar>Cancelar</button></p>` : '')
-        + `<div class="perfil-lista">${r.perfis.map(cartao).join('')}</div><button class="mini" data-perfil-novo>+ Novo perfil</button>` + cadastro;
+        + `<div class="perfil-tabela-rolagem"><table class="perfil-tabela"><thead><tr><th>Perfil</th><th>${ICONE_CLAUDE_VAGA} Conta do Claude</th><th>${ICONE_GIT_VAGA} Identidade do Git</th><th></th></tr></thead><tbody>${r.perfis.map(linhaPerfil).join('')}</tbody></table></div><button class="mini" data-perfil-novo>+ Novo perfil</button>` + inventario;
 };
 var perfisTela = null;
 const ICONE_CLAUDE_VAGA = '<svg width="14" height="14" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><g stroke="currentColor" stroke-width="0.24" stroke-linecap="round"><line x1="0" y1="0" x2="0.99" y2="0.14"/><line x1="0" y1="0" x2="0.23" y2="0.91"/><line x1="0" y1="0" x2="-0.6" y2="0.67"/><line x1="0" y1="0" x2="-0.99" y2="-0.14"/><line x1="0" y1="0" x2="-0.23" y2="-0.91"/><line x1="0" y1="0" x2="0.6" y2="-0.67"/></g></svg>';
@@ -8340,7 +8338,7 @@ document.getElementById('corpoConfig').addEventListener('click', async (ev) => {
     if (b.hasAttribute('data-perfil-cancelar')) return cancelaPerfil();
     if (b.hasAttribute('data-perfil-novo')) {
         const v = await formPerfil('Novo perfil', [{ nome: 'nome', rotulo: 'Nome do perfil', max: 40, dica: 'Ex.: Pessoal' }, { nome: 'cor', rotulo: 'Cor', valor: '#22aa66', tipo: 'color' }], 'Criar');
-        if (v) acaoPerfil({ acao: 'criar-perfil', nome: v.nome, cor: v.cor, claude: 'padrao', git: 'padrao' }, 'Perfil criado: escolha a conta do Claude e a identidade do Git no cartão dele');
+        if (v) acaoPerfil({ acao: 'criar-perfil', nome: v.nome, cor: v.cor, claude: 'padrao', git: 'padrao' }, 'Perfil criado: escolha a conta do Claude e a identidade do Git na tabela');
         return;
     }
     if (d.perfilEditar) { const p = perfisTela.perfis.find(x => x.id === d.perfilEditar); const v = await formPerfil('Editar perfil', [{ nome: 'nome', rotulo: 'Nome do perfil', valor: p.nome, max: 40 }, { nome: 'cor', rotulo: 'Cor', valor: p.cor, tipo: 'color' }], 'Salvar'); if (v) acaoPerfil({ acao: 'editar-perfil', id: p.id, nome: v.nome, cor: v.cor, claude: p.claude, git: p.git }, 'Perfil salvo'); return; }
@@ -9557,6 +9555,9 @@ function desenhaCompositor() {
     // Processo vivo do próprio painel nesta conversa: não está "em outro lugar"
     const vivaAqui = conversa && conversa.vivo;
     const ocupadaFora = d && (d.ativa || (d.pergunta && !pendentes.length)) && !rodandoAqui && !vivaAqui && !(chaveNova && conversa && conversa.chave === chaveNova);
+    // Pergunta sem resposta e ninguém trabalhando na conversa (o processo fechou, ex.: o app reiniciou): dá para
+    // responder por aqui. Se ela ainda está aberta no VS Code, o certo é responder lá
+    const perguntaParada = ocupadaFora && d.pergunta && !d.ativa;
     let texto = '', classe = '';
     if (rodandoAqui) {
         texto = conversa.status === 'parando' ? 'Parando…'
@@ -9567,6 +9568,7 @@ function desenhaCompositor() {
     else if (conversa && conversa.status === 'erro') { texto = 'A última mensagem falhou: ' + (conversa.erro || 'erro desconhecido'); classe = 'erro'; }
     else if (conversa && conversa.status === 'interrompida') texto = 'Resposta interrompida. Pode escrever de novo.';
     else if (vivaAqui && d && d.agentesRodando) texto = 'Há agente rodando em segundo plano nesta conversa. Pode escrever: a mensagem entra na fila.';
+    else if (perguntaParada) { texto = 'Esta conversa parou numa pergunta sem resposta. Se ela está aberta no VS Code, responda lá; senão, escreva a resposta aqui e ela continua.'; classe = 'aviso'; }
     else if (ocupadaFora && d.pergunta) { texto = 'Esta conversa fez uma pergunta no VS Code. Responda lá antes de escrever aqui.'; classe = 'aviso'; }
     else if (ocupadaFora && d.agentesRodando && d.fimTurno) { texto = 'Há um agente rodando em segundo plano; a conversa continua sozinha quando ele terminar.'; classe = 'aviso'; }
     else if (ocupadaFora) { texto = 'Esta conversa está trabalhando agora em outro lugar (provavelmente no VS Code). Espere ela terminar para escrever aqui.'; classe = 'aviso'; }
@@ -9582,7 +9584,7 @@ function desenhaCompositor() {
     }
 
     // Com a resposta em andamento pelo painel, dá para comentar: a mensagem entra no próximo passo
-    const bloqueada = !sessaoAtual || ocupadaFora || (d && !d.cwd);
+    const bloqueada = !sessaoAtual || (ocupadaFora && !perguntaParada) || (d && !d.cwd);
     document.getElementById('formMensagem').classList.toggle('bloqueada', !!bloqueada);
     document.getElementById('mensagem').disabled = !!bloqueada;
     document.getElementById('btnEnviar').disabled = !!bloqueada;
@@ -9703,6 +9705,8 @@ async function enviaMensagem() {
         const daTela = todasSessoes.find(s => chaveDe(s) === sessaoAtual);
         const resposta = await api('/api/chat/enviar', {
             ...(limpando ? { origem: sessaoAtual, limpar: true, nome: daTela ? nomeExibido(daTela, 1) : '' } : { projeto, sessao }),
+            // Pergunta parada (ninguém esperando a resposta): a mensagem vai como resposta
+            ...(!limpando && ultimosDados && ultimosDados.pergunta && !ultimosDados.ativa ? { assumirPergunta: true } : {}),
             texto, modelo: modeloEscolhido().modelo, esforco: modeloEscolhido().esforco, modo: modoAtual(),
             anexos: anexosPendentes.map(a => ({ nome: a.nome, tipo: a.tipo, dados: a.dados })),
         });
