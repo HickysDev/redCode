@@ -226,6 +226,14 @@ body.chat-vazio #compositor, body.chat-vazio .botoes-cantos { display: none; }
 .enviar-inicio:hover { filter: brightness(1.1); }
 /* Uso do plano: rodapé da lista da esquerda (no canto direito não cabia com o editor aberto) */
 .uso-plano { left: 14px; right: auto; }
+/* Aberto, o painel não passa da largura da lateral (senão cobre a tela ao lado e o botão de minimizar some) */
+.uso-plano:not(.minimizado) { left: 10px; width: min(302px, calc(var(--larg-sessoes) - 20px)); box-sizing: border-box; }
+.uso-plano:not(.minimizado) { max-height: calc(100vh - 150px); overflow-y: auto; }
+.uso-plano:not(.minimizado) .limite-linha { flex-wrap: wrap; row-gap: 1px; }
+/* Sem a pílula da conta em uso, a linha dos anéis sobe e deixa livre o espaço do seletor de perfil */
+.uso-plano.minimizado.sem-emuso { padding-bottom: 38px; }
+.uso-plano .limite-nome { min-width: 0; flex: 0 1 auto; max-width: 100%; }
+.uso-plano .limite-dir { flex: none; margin-left: auto; }
 .lista { padding-bottom: 56px; }
 body.lista-escondida .uso-plano { display: none; }
 /* Última pergunta fixa (vai junto com a barra, que já é sticky) */
@@ -1323,7 +1331,10 @@ pre.diff-inteiro .ln { display: inline-block; width: 4.2em; margin: 0 12px 0 -4p
 .acoes-fala button:hover { background: var(--realce); color: var(--tinta); }
 .acoes-fala button.ativo, .acoes-fala button[aria-pressed="true"] { color: var(--voce); }
 .acoes-fala button[aria-pressed="true"] svg { fill: color-mix(in srgb, var(--voce) 25%, transparent); }
-.msg.modelo .autor { font: 600 12.5px var(--estreita); color: var(--modelo); margin: 0 0 3px 6px; }
+.msg.modelo .autor { display: flex; align-items: center; gap: 6px; font: 600 12.5px var(--estreita); color: var(--modelo); margin: 0 0 3px 6px; }
+.msg.modelo .autor .logo-autor { flex: none; }
+.msg.modelo .autor .autor-conta { font-weight: 400; color: var(--grafite); }
+.msg.modelo .autor .autor-conta::before { content: "· "; }
 .msg.modelo .balao { background: var(--realce); border: 1px solid var(--linha); border-bottom-left-radius: 4px; }
 .msg.modelo .texto { font-size: 14.5px; line-height: 1.6; }
 .bloco-md { position: relative; margin: 6px 0; background: var(--codigo); border: 1px solid rgba(255,255,255,.08); border-radius: 8px; white-space: normal; }
@@ -2150,12 +2161,12 @@ body.sessao-chat #btnTerminal, body.sessao-chat .seletor-modo, body.sessao-chat 
 /* Pílula de uso e perfil no rodapé da lista: mesma altura e mesma base */
 .uso-plano.minimizado .uso-pilula { box-sizing: border-box; height: 30px; white-space: nowrap; max-width: 100%; }
 .uso-plano.minimizado .uso-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.uso-plano.minimizado:has(.uso-extras) { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; border: 0; background: none; }
+.uso-plano.minimizado:has(.uso-extras) { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; border: 0; background: none; width: calc(var(--larg-sessoes) - 20px); }
 .uso-plano.minimizado:has(.uso-extras) .uso-pilula { border: 1px solid var(--linha); background: var(--folha); }
 .uso-plano.minimizado .uso-pilula.uso-extra { height: auto; padding: 5px 13px; }
 .uso-extra-corpo { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; }
 .uso-extra-corpo .uso-extra-texto { max-width: 100%; font-size: 10.5px; }
-.uso-extras { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.uso-extras { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding-top: 8px; }
 .uso-plano.minimizado .uso-extra { width: 100%; }
 /* Painel aberto por cima da Tasks (senão a janela dela cobre o painel) */
 body:has(#janelaTasks:not([hidden])) .uso-plano { z-index: 66; }
@@ -2163,6 +2174,31 @@ body:has(#janelaTasks:not([hidden])) .uso-plano { z-index: 66; }
 .uso-extra-pct { flex: none; }
 .uso-extra .ponto-uso { flex: none; }
 .uso-plano.minimizado .uso-extra { max-width: 100%; }
+/* Pílulas com anel: uma por conta, o anel mostra o maior uso; a conta em uso fica em vermelho */
+.uso-plano.minimizado .uso-pilula.uso-anel { position: relative; height: 42px; padding: 4px 13px 4px 4px; gap: 8px; border-radius: 26px; }
+.uso-plano.minimizado .uso-pilula.uso-anel.emuso { border: 1px solid var(--voce); background: var(--voce-fundo); }
+.uso-anel svg { flex: none; width: 34px; height: 34px; transform: rotate(-90deg); }
+.uso-anel svg circle { fill: none; stroke-width: 4; }
+.uso-anel svg .fundo { stroke: var(--linha); }
+.uso-anel svg .valor { stroke: var(--ok); stroke-linecap: round; }
+.uso-anel.alto svg .valor { stroke: #f0b264; }
+.uso-anel.critico svg .valor { stroke: #ff5a4e; }
+.uso-anel-num { position: absolute; left: 4px; top: 4px; width: 34px; height: 34px; display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--tinta); }
+.uso-anel-corpo { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.25; text-align: left; }
+/* Outras contas: anel grande com o nome embaixo, até 3 por linha */
+.uso-mini { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1 0 28%; max-width: 33.33%; min-width: 0; padding: 0; font-size: 10.5px; line-height: 1.25; color: var(--grafite); text-align: center; }
+.uso-mini:hover { color: var(--tinta); }
+.uso-mini-anel { position: relative; width: 44px; height: 44px; }
+.uso-mini-anel svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+.uso-mini-anel svg circle { fill: none; stroke-width: 4; }
+.uso-mini-anel svg .fundo { stroke: var(--linha); }
+.uso-mini-anel svg .valor { stroke: var(--ok); stroke-linecap: round; }
+.uso-mini.alto svg .valor { stroke: #f0b264; }
+.uso-mini.critico svg .valor { stroke: #ff5a4e; }
+.uso-mini-anel .uso-anel-num { left: 0; top: 0; width: 44px; height: 44px; font-size: 12px; }
+.uso-mini b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--tinta); font-weight: 600; }
+.uso-anel-nome { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.uso-anel-corpo small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; color: var(--grafite); }
 .uso-outra-conta { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--linha); }
 /* Telas estreitas: a pílula minimizada continua presa no rodapé (senão ocupa a largura toda e fica sob o seletor de perfil) */
 @media (max-width: 1100px) { .uso-plano.minimizado { position: fixed; margin: 0; width: auto; bottom: 10px; left: 10px; } }
@@ -2170,7 +2206,7 @@ body:has(#janelaTasks:not([hidden])) .uso-plano { z-index: 66; }
 /* Rodapé da lista: a lista termina acima dele (a barra de rolagem não passa por baixo das pílulas) */
 .lista { padding-bottom: 12px; }
 .rodape-sessoes { flex: none; margin-top: auto; border-top: 1px solid var(--linha); padding: 8px 10px 0; }
-.rodape-pilulas { height: calc(49px + var(--uso-extras, 0) * 50px); }
+.rodape-pilulas { height: calc(49px + var(--uso-extras, 0) * 96px); }
 body.lista-escondida .rodape-sessoes { display: none; }
 /* Player do que está tocando no Windows */
 .player-midia { position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px; padding: 7px 5px 9px 7px; border: 1px solid var(--linha); border-radius: 11px; background: var(--folha); animation: playerEntra .35s cubic-bezier(.2, .8, .2, 1); }
@@ -2361,6 +2397,8 @@ body.com-player .uso-plano:not(.minimizado) { bottom: calc(116px + var(--altura-
 .perfil-inv { flex: none; }
 .perfil-inv .item-config { flex-direction: column; align-items: stretch; gap: 6px; padding: 9px 0; }
 .perfil-inv .botoes-config { display: flex; flex-wrap: wrap; gap: 6px; }
+.perfil-reserva { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--grafite); }
+.perfil-reserva .campo-config { max-width: 100%; }
 /* Escolher conta/identidade: seletor dentro da célula da tabela, com a seta do app e reticências */
 .vaga-escolhe { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 28px 0 9px; font: 12px var(--sans); color: var(--tinta); border: 1px solid var(--linha); border-radius: 8px; background: var(--folha) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%238a8a8a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 10px; -webkit-appearance: none; appearance: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .vaga-escolhe:hover { border-color: color-mix(in srgb, var(--tinta) 28%, var(--linha)); }
@@ -3953,6 +3991,8 @@ async function carregaUso(forcar) {
         const u = await (await fetch('/api/uso' + (forcar ? '?atualizar=1' : ''))).json();
         if (!u || !u.disponivel || !u.limites || !u.limites.length) { el.hidden = true; return; }
         ultimoUsoLido = u;
+        // Com o nome da conta em uso já carregado, a primeira pintura sai completa
+        await carregaPerfisCache();
         desenhaUso();
     } catch (e) { /* servidor fora do ar: tenta de novo depois */ }
 }
@@ -3973,7 +4013,7 @@ function desenhaUso() {
     if (!u) return;
     if (!JANELA_SECUNDARIA) avisaLimite(u);
     el.classList.toggle('minimizado', usoMinimizado);
-    document.body.style.setProperty('--uso-extras', String(usoMinimizado ? usoOutrasContas.length : 0));
+    document.body.style.setProperty('--uso-extras', String(usoMinimizado ? Math.ceil(usoOutrasContas.length / 3) : 0));
     if (!usoMinimizado) el.style.maxWidth = '';
     if (usoMinimizado) {
         // Resumo: sessão e o semanal geral (o maior uso decide a cor)
@@ -3982,9 +4022,13 @@ function desenhaUso() {
         // Sem espaço para os dois (ex.: plano por sessão com o seletor de perfil ao lado): fica só o maior
         const doMaior = curto.reduce((a, c) => (c.p > a.p ? c : a), curto[0] || { nome: 'Uso', p: maior });
         const texto = (lista) => lista.map(c => `${c.nome} <b>${c.p}%</b>`).join(' · ');
-        el.innerHTML = `<button class="uso-pilula ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc(curto.map(c => c.nome + ': ' + c.p + '%').join(' · '))} · clique para ver os limites" aria-label="Mostrar os limites de uso do plano">
-            <span class="ponto-uso" aria-hidden="true"></span><span class="uso-texto" data-completo="${esc(texto(curto))}" data-curto="${esc(texto([doMaior]))}">${texto(curto)}</span></button>`;
-        el.hidden = false;
+        const nomeEmUso = nomeContaEmUso();
+        // A conta padrão em uso não ganha pílula própria: só as outras contas aparecem
+        const mostraEmUso = nomeEmUso && nomeEmUso !== 'Conta padrão';
+        el.innerHTML = !mostraEmUso ? '' : `<button class="uso-pilula uso-anel emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc(nomeEmUso + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%, ' + quandoReinicia(l.reinicia)).join(' · '))} · clique para ver os limites" aria-label="Mostrar os limites de uso do plano">
+            ${anelUso(maior)}<span class="uso-anel-corpo"><b class="uso-anel-nome">${esc(nomeEmUso)}</b><small class="uso-texto" data-completo="em uso" data-curto="em uso">em uso</small></span></button>`;
+        el.hidden = !mostraEmUso && !usoOutrasContas.length;
+        el.classList.toggle('sem-emuso', !mostraEmUso);
         if (usoOutrasContas.length) el.insertAdjacentHTML('beforeend', extrasUso(true));
         ajustaPilulaUso();
         return;
@@ -4001,24 +4045,44 @@ function desenhaUso() {
         el.hidden = false;
     }
 }
-// Uso de outra conta: aparece enquanto alguma conversa dela (diferente da conta do perfil) está rodando
+// Uso das outras contas conectadas (diferentes da conta do perfil), sempre visível
 let usoOutrasContas = [];   // [{ id, nome, uso }]
+// Última leitura guardada: o painel já abre com as outras contas e é atualizado em seguida
+try { usoOutrasContas = JSON.parse(localStorage.getItem('painelUsoOutras') || '[]'); } catch (e) { usoOutrasContas = []; }
+let nomeContaUsoDesenhado = '';
+// Nome da conta do Claude do perfil em uso
+function nomeContaEmUso() {
+    if (!perfisCache) return '';
+    const perfil = perfisCache.perfis.find(p => p.id === perfisCache.ativo) || {};
+    const conta = perfisCache.contas.find(c => c.id === (perfil.claude || 'padrao'));
+    return conta ? conta.nome : '';
+}
+// Anel de uso: o traço enche conforme o percentual
+function anelUso(percentual) {
+    const raio = 15, volta = 2 * Math.PI * raio;
+    return `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="fundo" cx="18" cy="18" r="${raio}"/><circle class="valor" cx="18" cy="18" r="${raio}" stroke-dasharray="${volta.toFixed(2)}" stroke-dashoffset="${(volta * (1 - Math.min(100, percentual) / 100)).toFixed(2)}"/></svg><span class="uso-anel-num">${percentual}</span>`;
+}
 async function carregaUsoOutrasContas() {
     const r = await carregaPerfisCache();
     if (!r) return;
     const perfil = r.perfis.find(p => p.id === r.ativo) || {};
     const contaPerfil = perfil.claude || 'padrao';
-    const ids = [...new Set((todasSessoes || []).filter(x => (x.ativa || x.agentesRodando) && x.porConversa && x.porConversa.claude && x.porConversa.claude !== contaPerfil).map(x => x.porConversa.claude))];
-    const novas = [];
-    for (const id of ids) {
+    // Todas as outras contas conectadas (a sem login não responde e fica de fora)
+    const ids = r.contas.map(c => c.id).filter(id => id !== contaPerfil);
+    // Todas as contas em paralelo
+    const respostas = await Promise.all(ids.map(async (id) => {
         try {
             const u = await getPainel('/api/uso?conta=' + encodeURIComponent(id));
-            if (u && u.disponivel && u.limites && u.limites.length) novas.push({ id, nome: (r.contas.find(c => c.id === id) || { nome: id }).nome, uso: u });
+            if (u && u.disponivel && u.limites && u.limites.length) return { id, nome: (r.contas.find(c => c.id === id) || { nome: id }).nome, uso: u };
         } catch (e) { /* conta sem resposta agora */ }
-    }
+        return null;
+    }));
+    const novas = respostas.filter(Boolean);
+    try { localStorage.setItem('painelUsoOutras', JSON.stringify(novas)); } catch (e) { /* sem armazenamento */ }
     const mudou = JSON.stringify(novas.map(c => [c.id, c.uso.limites.map(l => l.percentual)])) !== JSON.stringify(usoOutrasContas.map(c => [c.id, c.uso.limites.map(l => l.percentual)]));
     usoOutrasContas = novas;
-    if (mudou) desenhaUso();
+    const nomeAgora = nomeContaEmUso();
+    if (mudou || nomeAgora !== nomeContaUsoDesenhado) { nomeContaUsoDesenhado = nomeAgora; desenhaUso(); }
 }
 function extrasUso(minimizado) {
     if (!usoOutrasContas.length) return '';
@@ -4028,17 +4092,20 @@ function extrasUso(minimizado) {
             const semanal = c.uso.limites.find(l => /todos/.test(l.nome)) || c.uso.limites[0];
             const sessao = c.uso.limites.find(l => l.grupo === 'session');
             const maior = Math.max(...c.uso.limites.map(l => l.percentual));
-            return `<button class="uso-pilula uso-extra ${classe(maior)}" data-uso-expandir title="Conta ${esc(c.nome)} (conversa rodando nela): ${esc(c.uso.limites.map(l => l.nome + ' ' + l.percentual + '%').join(' · '))}">
-                <span class="ponto-uso" aria-hidden="true"></span><span class="uso-extra-corpo"><small class="uso-extra-texto">${esc(c.nome)}</small><span class="uso-extra-pct">${sessao ? `Sessão <b>${sessao.percentual}%</b> · ` : ''}Semanal <b>${semanal.percentual}%</b></span></span></button>`;
+            // Nome curto: sem o "Claude " do começo nem o que vem entre parênteses
+            const nomeCurto = c.nome.replace(/^Claude\s+/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || c.nome;
+            const limiteMaior = c.uso.limites.reduce((a, l) => (l.percentual > a.percentual ? l : a), c.uso.limites[0]);
+            return `<button class="uso-mini ${classe(maior)}" data-uso-expandir title="Conta ${esc(c.nome)}: ${esc(c.uso.limites.map(l => l.nome + ' ' + l.percentual + '%, ' + quandoReinicia(l.reinicia)).join(' · '))}">
+                <span class="uso-mini-anel">${anelUso(maior)}</span><b>${esc(nomeCurto)}</b><span>${limiteMaior.grupo === 'session' ? 'sessão' : 'semanal'}</span></button>`;
         }).join('') + '</div>';
     }
-    return usoOutrasContas.map(c => `<div class="uso-outra-conta"><div class="cabeca-uso"><span>Conta ${esc(c.nome)} · conversa rodando nela</span></div>`
+    return usoOutrasContas.map(c => `<div class="uso-outra-conta"><div class="cabeca-uso"><span>Conta ${esc(c.nome)}</span></div>`
         + c.uso.limites.map(l => `<div class="limite" title="${esc(l.nome)}: ${l.percentual}% usado, ${esc(quandoReinicia(l.reinicia))}">
             <div class="limite-linha"><span class="limite-nome">${esc(l.nome)}</span><span class="limite-dir">${esc(primeiraMaiuscula(quandoReinicia(l.reinicia)))}<b>${l.percentual}%</b></span></div>
             <div class="barra-uso ${classe(l.percentual)}" role="progressbar" aria-valuenow="${l.percentual}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(c.nome + ' ' + l.nome)}"><i style="width:${Math.min(100, l.percentual)}%"></i></div></div>`).join('') + '</div>').join('');
 }
 setInterval(carregaUsoOutrasContas, 60000);
-setTimeout(carregaUsoOutrasContas, 8000);
+setTimeout(carregaUsoOutrasContas, 0);
 function alternaUso(minimizar) {
     usoMinimizado = minimizar;
     try { localStorage.setItem('painelUsoMinimizado', minimizar ? '1' : '0'); } catch (e) { /* sem armazenamento */ }
@@ -6349,7 +6416,7 @@ function desenhaFala({ e, i }, d) {
     }
     if (e.tipo === 'fala') {
         return `<div class="msg modelo" data-ev="${i}">
-            <div class="autor">${esc(modeloCurto(e.modelo || d.modelo))}</div>
+            <div class="autor">${LOGO_CLAUDE}${esc(modeloCurto(e.modelo || d.modelo))}${nomeContaDaConversa(e.hora)}</div>
             <div class="balao"><div class="texto">${marca(markdown(e.texto))}</div>
                 ${galeriaResposta(e.arquivos)}</div>
             <div class="rodape-msg">${hora(e.hora)}${acoesFala(e, d.eventos.findLastIndex(x => x.tipo === 'fala') === i)}</div></div>`;
@@ -7155,6 +7222,20 @@ document.getElementById('listaSessoes').addEventListener('click', (ev) => {
 // (o mousedown fora já fecha antes do click; e a lista redesenhada troca o botão por um novo)
 let menuSessao = null;
 let menuSessaoFechado = { chave: '', quando: 0 };
+// Logo do Claude e nome da conta em uso na conversa aberta, no cabeçalho de cada resposta
+const LOGO_CLAUDE = '<svg class="logo-autor" width="14" height="14" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><g stroke="currentColor" stroke-width="0.22" stroke-linecap="round"><line x1="0" y1="0" x2="0.990" y2="0.139"/><line x1="0" y1="0" x2="0.595" y2="0.535"/><line x1="0" y1="0" x2="0.227" y2="0.912"/><line x1="0" y1="0" x2="-0.103" y2="0.733"/><line x1="0" y1="0" x2="-0.602" y2="0.669"/><line x1="0" y1="0" x2="-0.796" y2="0.198"/><line x1="0" y1="0" x2="-0.990" y2="-0.139"/><line x1="0" y1="0" x2="-0.572" y2="-0.515"/><line x1="0" y1="0" x2="-0.223" y2="-0.893"/><line x1="0" y1="0" x2="0.100" y2="-0.713"/><line x1="0" y1="0" x2="0.589" y2="-0.654"/><line x1="0" y1="0" x2="0.815" y2="-0.203"/></g><circle r="0.15" fill="currentColor"/></svg>';
+function nomeContaDaConversa(horaResposta) {
+    if (!perfisCache) return '';
+    const s = (todasSessoes || []).find(x => x.projeto + '/' + x.id === sessaoAtual) || {};
+    const perfil = perfisCache.perfis.find(p => p.id === perfisCache.ativo) || {};
+    let id = (s.porConversa && s.porConversa.claude) || s.contaOutra || perfil.claude || 'padrao';
+    // Resposta dada antes de uma troca de conta: usa a conta que valia naquele momento
+    const momento = new Date(horaResposta).getTime();
+    const anterior = ((s.porConversa && s.porConversa.historicoContas) || []).find(h => momento && momento <= h.ate);
+    if (anterior) id = anterior.claude;
+    const conta = perfisCache.contas.find(c => c.id === id);
+    return conta ? `<span class="autor-conta" title="Conta do Claude usada nesta conversa">${esc(conta.nome)}</span>` : '';
+}
 // Selo da conta do Claude/identidade do Git da conversa, quando diferem do perfil em uso
 function seloConta(s) {
     if (s && s.remoto) return ` <span class="selo-conta selo-remoto" title="Roda no servidor ${esc(s.nomeRemoto || s.remoto)} (${esc(s.cwd || '')})">🖧 ${esc(s.nomeRemoto || s.remoto)}</span>`;
@@ -7163,8 +7244,9 @@ function seloConta(s) {
     const perfil = perfisCache.perfis.find(p => p.id === perfisCache.ativo) || {};
     const conta = e.claude && e.claude !== perfil.claude ? (perfisCache.contas.find(c => c.id === e.claude) || {}).nome : '';
     const ident = e.git && e.git !== perfil.git ? (perfisCache.identidades.find(g => g.id === e.git) || {}).nome : '';
-    if (!conta && !ident) return '';
-    return ` <span class="selo-conta" title="${esc([conta && 'Claude: ' + conta, ident && 'Git: ' + ident].filter(Boolean).join(' · '))}">${esc(conta || ident)}</span>`;
+    const reserva = e.contaOriginal ? (perfisCache.contas.find(c => c.id === e.contaOriginal) || {}).nome || e.contaOriginal : '';
+    if (!conta && !ident && !reserva) return '';
+    return ` <span class="selo-conta" title="${esc([conta && 'Claude: ' + conta, ident && 'Git: ' + ident, reserva && 'Conta reserva: a conta ' + reserva + ' estourou o limite de uso (a conversa volta sozinha quando o limite voltar)'].filter(Boolean).join(' · '))}">${esc(conta || ident || 'reserva')}</span>`;
 }
 // "Conta e Git…" (menu ⋯ da conversa): troca a conta do Claude (a conversa vai para a pasta da outra conta, só parada)
 // e a identidade do Git
@@ -8239,7 +8321,9 @@ SECOES_CONFIG.perfis = async () => {
                 ${p.id !== 'padrao' ? `<button class="mini" data-perfil-editar="${esc(p.id)}" title="Nome e cor">Editar</button>${p.id !== r.ativo && r.pendente !== p.id ? `<button class="mini perigo" data-perfil-apagar="${esc(p.id)}">Apagar</button>` : ''}` : ''}</div></td></tr>`;
     // Contas e identidades: as de sempre também aparecem; "Tornar padrão" liga ao perfil Padrão
     const perfilPadrao = r.perfis.find(p => p.id === 'padrao') || {};
-    const linhaConta = (c) => `<div class="item-config"><span class="nome-config">${esc(c.nome)}${c.id === perfilPadrao.claude ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${c.id === 'padrao' ? 'a pasta de sempre (~/.claude), também usada no VS Code · ' : ''}${c.logada ? esc(c.email || 'conectado') : 'sem login'} · ${usadaEm('claude', c.id)}</small></span>
+    // Conta reserva desta conta: só as conversas dela passam para a reserva quando o limite acaba (as outras contas não são afetadas)
+    const seletorReserva = (c) => `<label class="perfil-reserva">Se o limite de uso acabar, usar <select class="campo-config" data-reserva-de="${esc(c.id)}"><option value="">nenhuma (a conversa fica parada)</option>${r.contas.filter(x => x.id !== c.id).map(x => `<option value="${esc(x.id)}" ${x.id === (r.reservas || {})[c.id] ? 'selected' : ''}>${esc(x.nome)}${x.email ? ' · ' + esc(x.email) : ''}${x.logada ? '' : ' · sem login'}</option>`).join('')}</select></label>`;
+    const linhaConta = (c) => `<div class="item-config"><span class="nome-config">${esc(c.nome)}${c.id === perfilPadrao.claude ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${c.id === 'padrao' ? 'a pasta de sempre (~/.claude), também usada no VS Code · ' : ''}${c.logada ? esc(c.email || 'conectado') : 'sem login'} · ${usadaEm('claude', c.id)}</small>${seletorReserva(c)}</span>
             <span class="botoes-config"><button class="mini ${c.logada ? '' : 'principal'}" data-vaga-claude-entrar="${esc(c.id)}">${c.logada ? 'Entrar de novo' : 'Entrar'}</button>${c.id !== perfilPadrao.claude ? `<button class="mini" data-tornar-padrao="claude" data-id="${esc(c.id)}" title="O perfil Padrão passa a usar esta conta do Claude">Tornar padrão</button>` : ''}${c.id !== 'padrao' ? `<button class="mini" data-conta-renomear="${esc(c.id)}">Renomear</button><button class="mini perigo" data-conta-apagar="${esc(c.id)}">Apagar</button>` : ''}</span></div>`;
     const linhaIdent = (g) => `<div class="item-config"><span class="nome-config">${esc(g.nome)}${g.id === perfilPadrao.git ? ' <span class="etiqueta">no Padrão</span>' : ''}<small>${g.id === 'padrao' ? 'o ~/.gitconfig e o login do GitHub de sempre · ' : ''}${esc(g.usuario || '')}${g.email ? ' &lt;' + esc(g.email) + '&gt;' : ''}${g.usuarioGithub ? ' · @' + esc(g.usuarioGithub) : ''} · ${usadaEm('git', g.id)}</small></span>
             <span class="botoes-config">${g.id !== 'padrao' && g.usuarioGithub ? `<button class="mini ${g.logada ? '' : 'principal'}" data-vaga-git-entrar="${esc(g.id)}">${g.logada ? 'Entrar de novo' : 'Entrar no GitHub'}</button>` : ''}${g.id !== perfilPadrao.git ? `<button class="mini" data-tornar-padrao="git" data-id="${esc(g.id)}" title="O perfil Padrão passa a usar esta identidade do Git">Tornar padrão</button>` : ''}${g.id !== 'padrao' ? `<button class="mini" data-ident-editar="${esc(g.id)}">Editar</button><button class="mini perigo" data-ident-apagar="${esc(g.id)}">Apagar</button>` : ''}</span></div>`;
@@ -8249,7 +8333,7 @@ SECOES_CONFIG.perfis = async () => {
         <div class="perfil-inv"><h4>Identidades do Git</h4>${r.identidades.map(linhaIdent).join('')}
             <div class="perfil-cadastro-novos"><button class="mini" data-cadastro-nova-ident title="Nome, e-mail dos commits e usuário do GitHub">+ Nova identidade do Git</button></div></div></div>`;
     return '<h3 class="config-titulo">Perfis</h3>'
-        + '<p class="nota">Cada perfil junta uma conta do Claude e uma identidade do Git, como os perfis do navegador. Troque a conta ou a identidade na própria linha; o seletor ao lado do logo troca de perfil. Bolinha âmbar: falta o login. "Conta padrão" e "Git padrão" são os de sempre, de antes dos perfis.</p>'
+        + '<p class="nota">Cada perfil junta uma conta do Claude e uma identidade do Git, como os perfis do navegador. Troque a conta ou a identidade na própria linha; o seletor ao lado do logo troca de perfil. Bolinha âmbar: falta o login. "Conta padrão" e "Git padrão" são os de sempre, de antes dos perfis. Em cada conta do Claude dá para escolher uma conta reserva: quando o limite de uso dela acabar, só as conversas dela passam sozinhas para a reserva (e voltam quando o limite voltar).</p>'
         + (r.comLancador ? '' : '<p class="nota perfil-sem">Este Red Code não foi aberto pelo app: dá para montar os perfis, mas trocar de perfil só funciona abrindo pelo app.</p>')
         + (r.pendente ? `<p class="nota perfil-espera">Troca para <b>${esc((r.perfis.find(p => p.id === r.pendente) || {}).nome || r.pendente)}</b> esperando: ${plural(r.segurando.conversas, 'conversa rodando', 'conversas rodando')}, ${plural(r.segurando.terminais, 'terminal aberto', 'terminais abertos')}. <button class="mini" data-perfil-cancelar>Cancelar</button></p>` : '')
         + `<div class="perfil-tabela-rolagem"><table class="perfil-tabela"><thead><tr><th>Perfil</th><th>${ICONE_CLAUDE_VAGA} Conta do Claude</th><th>${ICONE_GIT_VAGA} Identidade do Git</th><th></th></tr></thead><tbody>${r.perfis.map(linhaPerfil).join('')}</tbody></table></div><button class="mini" data-perfil-novo>+ Novo perfil</button>` + inventario;
@@ -8329,6 +8413,11 @@ document.getElementById('corpoConfig').addEventListener('change', async (ev) => 
     await ligaNoPerfil(idPerfil, campo, valor);
     // Conta nova recém-criada: já abre o login dela
     if (campo === 'claude' && s.value === '__nova') entraNoClaude(valor);
+});
+document.getElementById('corpoConfig').addEventListener('change', async (ev) => {
+    const s = ev.target.closest('[data-reserva-de]');
+    if (!s || !perfisTela) return;
+    await acaoPerfil({ acao: 'reserva', id: s.dataset.reservaDe, reserva: s.value }, s.value ? 'Conta reserva ligada' : 'Conta reserva desligada');
 });
 document.getElementById('corpoConfig').addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-cadastro-nova-conta],[data-cadastro-nova-ident],[data-tornar-padrao],[data-perfil-usar],[data-perfil-editar],[data-perfil-apagar],[data-perfil-novo],[data-perfil-cancelar],[data-vaga-claude-entrar],[data-vaga-git-entrar],[data-conta-renomear],[data-conta-apagar],[data-ident-editar],[data-ident-apagar]');

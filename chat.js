@@ -29,6 +29,16 @@ const INSTRUCAO_CHAT = 'Você é o Claude, em uma conversa comum dentro do app R
 
 // chave -> conversa iniciada pelo painel
 const conversas = new Map();
+// Contas com o limite de uso estourado agora (pasta da conta -> quando volta, em ms). Vem do rate_limit_event do Claude Code
+const contasSemLimite = new Map();
+function contaBloqueadaAte(contaDir) {
+    const ate = contasSemLimite.get(contaDir) || 0;
+    if (ate && ate <= Date.now()) { contasSemLimite.delete(contaDir); return 0; }
+    return ate;
+}
+// O servidor decide o que fazer quando uma conversa termina um turno por falta de limite (passar para a conta reserva)
+let aoEstourarLimite = null;
+function defineAoEstourarLimite(fn) { aoEstourarLimite = fn; }
 
 // O servidor informa se a sessão tem agente rodando (lido do transcript)
 let temAgentesRodando = () => false;
@@ -377,11 +387,29 @@ async function acompanhaConversa(conversa, aoCriarSessao) {
             }
             conversa.ultimoUso = Date.now();
             if (mensagem.type === 'system') registraTarefas(conversa, mensagem);
+            if (mensagem.type === 'rate_limit_event' && mensagem.rate_limit_info && mensagem.rate_limit_info.status === 'rejected') {
+                const info = mensagem.rate_limit_info;
+                // resetsAt vem em segundos (ou em ms, por garantia); sem ele, tenta de novo em 30 min
+                const volta = info.resetsAt ? (info.resetsAt < 1e12 ? info.resetsAt * 1000 : info.resetsAt) : Date.now() + 30 * 60000;
+                conversa.limiteAtingido = { tipo: info.rateLimitType || '', volta };
+                // Só o limite da conta toda bloqueia a conta (o de um modelo só não)
+                if (!info.rateLimitType || info.rateLimitType === 'five_hour' || info.rateLimitType === 'seven_day') contasSemLimite.set(conversa.contaDir, volta);
+            }
             if (mensagem.type === 'result') {
                 // Fim de um turno: o processo continua vivo, esperando a próxima mensagem
                 conversa.status = conversa.status === 'parando' ? 'interrompida' : 'ociosa';
                 conversa.tarefasFrente = [];
                 conversa.erro = mensagem.is_error ? String(mensagem.result || mensagem.subtype || 'erro') : null;
+                // Claude Code sem rate_limit_event: reconhece pelo texto do erro
+                if (mensagem.is_error && !conversa.limiteAtingido && /hit your (usage )?limit|usage limit reached|limit reached/i.test(conversa.erro || '')) {
+                    conversa.limiteAtingido = { tipo: '', volta: Date.now() + 30 * 60000 };
+                    contasSemLimite.set(conversa.contaDir, conversa.limiteAtingido.volta);
+                }
+                if (mensagem.is_error && conversa.limiteAtingido && aoEstourarLimite) {
+                    const limite = conversa.limiteAtingido;
+                    conversa.limiteAtingido = null;
+                    Promise.resolve().then(() => aoEstourarLimite(conversa, limite)).catch(() => { /* sem reserva: a conversa fica com o erro de limite */ });
+                } else if (!mensagem.is_error) conversa.limiteAtingido = null;
             } else if (mensagem.type === 'assistant' && conversa.status === 'ociosa') {
                 // O Claude voltou a trabalhar sozinho (ex.: um agente em segundo plano terminou)
                 conversa.status = 'rodando';
@@ -701,4 +729,4 @@ function agentesRodandoNa(chave) {
     return !!(c && c.sessionId && temAgentesRodando(c.projeto, c.sessionId));
 }
 
-module.exports = { CHAT_DIR, ehChat, agentesRodandoNa, enfileiradas, voltarArquivos, ramificar, statusMcp, acaoMcp, comandosDisponiveis, usoDoPlano, modelosDisponiveis, configura, enviar, responder, parar, pararTarefa, trocaModo, fechaOciosas, fechaSessao, estado, rodandoNaSessao, vivaNaSessao, pastaDoProjeto, MODOS };
+module.exports = { contaBloqueadaAte, defineAoEstourarLimite, CHAT_DIR, ehChat, agentesRodandoNa, enfileiradas, voltarArquivos, ramificar, statusMcp, acaoMcp, comandosDisponiveis, usoDoPlano, modelosDisponiveis, configura, enviar, responder, parar, pararTarefa, trocaModo, fechaOciosas, fechaSessao, estado, rodandoNaSessao, vivaNaSessao, pastaDoProjeto, MODOS };

@@ -48,6 +48,12 @@ function le() {
     // Conta e identidade escolhidas para o perfil Padrão (sem escolha = as de sempre)
     r.padraoClaude = r.contasClaude.some(c => c.id === d.padraoClaude) ? d.padraoClaude : 'padrao';
     r.padraoGit = r.identidadesGit.some(g => g.id === d.padraoGit) ? d.padraoGit : 'padrao';
+    // Conta reserva de cada conta ({ principal: reserva }): quando o limite da principal acaba, só as conversas dela passam para a reserva
+    const idConta = (id) => id === 'padrao' || r.contasClaude.some(c => c.id === id);
+    r.reservas = {};
+    for (const [principal, reserva] of Object.entries(d.reservas && typeof d.reservas === 'object' ? d.reservas : {})) {
+        if (idConta(principal) && idConta(reserva) && principal !== reserva) r.reservas[principal] = reserva;
+    }
     // Perfil apagado ou corrompido: volta para o padrão
     if (r.ativo !== 'padrao' && !r.perfis.some(p => p.id === r.ativo)) r.ativo = 'padrao';
     return r;
@@ -270,6 +276,16 @@ async function acao(corpo, pendente) {
             d.contasClaude.push({ id, nome });
             grava(d);
             return { id };
+        }
+        case 'reserva': {
+            const principal = String(corpo.id || ''), reserva = String(corpo.reserva || '');
+            const existe = (id) => ID.test(id) && todasContas(d).some(c => c.id === id);
+            if (!existe(principal)) throw erroPerfil('Conta não encontrada.');
+            if (reserva && !existe(reserva)) throw erroPerfil('Conta reserva não encontrada.');
+            if (reserva === principal) throw erroPerfil('A conta reserva precisa ser outra conta.');
+            if (reserva) d.reservas[principal] = reserva; else delete d.reservas[principal];
+            grava(d);
+            return {};
         }
         case 'editar-conta': {
             const c = d.contasClaude.find(x => x.id === corpo.id);
@@ -543,7 +559,17 @@ async function lista() {
         }
         return { id: g.id, nome: g.nome, usuario: g.usuario, email: g.email, usuarioGithub: g.usuarioGithub || '', namespaceOk: !!g.namespaceOk, logada };
     }));
-    return { ativo: perfilEmUso(), perfis: todosPerfis(d), contas, identidades, pasta: PASTA_PERFIS };
+    return { ativo: perfilEmUso(), perfis: todosPerfis(d), contas, identidades, reservas: d.reservas, pasta: PASTA_PERFIS };
+}
+// Pasta do Claude (CLAUDE_CONFIG_DIR resolvido) de uma conta: a mesma chave que contaDoEnv devolve para o env dela
+function contaDirDe(id) { return path.resolve(path.dirname(raizDaConta(id))).toLowerCase(); }
+// A conta já fez login? (o mesmo teste do statusConta: existe o .credentials.json dela)
+function contaTemLogin(id) { return fs.existsSync(path.join(path.dirname(raizDaConta(id)), '.credentials.json')); }
+// Conta do Claude e identidade do Git do perfil em uso
+function idsDoPerfilEmUso() {
+    const d = le();
+    const p = todosPerfis(d).find(x => x.id === perfilEmUso()) || PERFIL_PADRAO;
+    return { claude: p.claude || 'padrao', git: p.git || 'padrao' };
 }
 function perfilInfo(id) {
     const d = le();
@@ -566,4 +592,4 @@ function pastaDaConta(id) {
     return d.contasClaude.some(c => c.id === id) ? pastaConta(id) : null;
 }
 
-module.exports = { envDaConversa, contaDoEnv, raizDaConta, existeConta, existeIdentidade, envGhDaIdentidade, existePerfil, PASTA_PERFIS, le, grava, envDoPerfil, pastaClaude, perfilEmUso, credencialIdentidade, envGh, acao, gravaAtivo, lista, perfilInfo, envVisivel, pastaDaConta, ID };
+module.exports = { contaDirDe, contaTemLogin, idsDoPerfilEmUso, envDaConversa, contaDoEnv, raizDaConta, existeConta, existeIdentidade, envGhDaIdentidade, existePerfil, PASTA_PERFIS, le, grava, envDoPerfil, pastaClaude, perfilEmUso, credencialIdentidade, envGh, acao, gravaAtivo, lista, perfilInfo, envVisivel, pastaDaConta, ID };

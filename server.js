@@ -2294,6 +2294,122 @@ function sessaoDoCorpo(corpo) {
     return detalhe && detalhe.cwd ? detalhe : null;
 }
 
+// Trocar a conta do Claude de uma conversa parada: copia o transcript (e a pasta da sessão e o file-history) para a
+// pasta da outra conta, confere, e guarda os originais em <conta antiga>/redcode-movidas (fora de projects/).
+// Devolve { status, erro }: 200 = feito. contaOriginal: a conta de onde a conversa saiu por falta de limite (para voltar depois)
+async function moveContaDaConversa(projeto, sessao, nova, git, contaOriginal) {
+    if (!projeto || !/^[0-9a-f-]{36}$/i.test(sessao) || /[\\/]|\.\./.test(projeto)) return { status: 400, erro: 'sessão inválida' };
+    if (!perfis.ID.test(nova) || !perfis.existeConta(nova)) return { status: 400, erro: 'Conta do Claude inválida.' };
+    if (git !== undefined && (!perfis.ID.test(git) || !perfis.existeIdentidade(git))) return { status: 400, erro: 'Identidade do Git inválida.' };
+    if (trocandoConta.has(sessao)) return { status: 409, erro: 'Esta conversa já está trocando de conta.' };
+    trocandoConta.add(sessao);
+    try {
+        const detalhe = detalheSessao(projeto, sessao);
+        if (!detalhe) return { status: 404, erro: 'Conversa não encontrada.' };
+        const trava = travaDaSessao(detalhe, sessao);
+        if (trava) return { status: 409, erro: trava };
+        // Processo parado do painel: fecha e espera ele sair de verdade (o transcript fica aberto até lá)
+        const viva = chat.vivaNaSessao(sessao);
+        if (viva) {
+            if (!chat.fechaSessao(sessao)) return { status: 409, erro: 'A conversa ainda está ocupada. Tente de novo quando ela terminar.' };
+            const t0 = Date.now();
+            while (viva.vivo && Date.now() - t0 < 10000) await new Promise(ok => setTimeout(ok, 200));
+            if (viva.vivo) return { status: 409, erro: 'A conversa ainda está fechando. Tente de novo em alguns segundos.' };
+        }
+        const origem = arquivoDaSessao(projeto, sessao);
+        if (!origem) return { status: 404, erro: 'Conversa não encontrada.' };
+        const raizNova = perfis.raizDaConta(nova);
+        const dados = leDados();
+        dados.porConversa = dados.porConversa || {};
+        const k = chaveConversa(projeto, sessao), atual = dados.porConversa[k] || {};
+        const entrada = { claude: nova, projeto, sessao };
+        const gitFinal = git !== undefined ? git : atual.git;
+        if (gitFinal) entrada.git = gitFinal;
+        if (contaOriginal) entrada.contaOriginal = contaOriginal;
+        // Histórico das contas já usadas: a tela mostra em cada resposta a conta de quando ela foi dada
+        const contaAnterior = contaDaConversa(projeto, sessao);
+        const historicoContas = (atual.historicoContas || []).slice();
+        if (contaAnterior !== nova) historicoContas.push({ ate: Date.now(), claude: contaAnterior });
+        if (historicoContas.length) entrada.historicoContas = historicoContas;
+        if (resolveMin(origem.raiz) !== resolveMin(raizNova)) {
+            const pastaOrigem = path.join(origem.raiz, projeto), pastaDestino = path.join(raizNova, projeto);
+            const destinoJsonl = path.join(pastaDestino, sessao + '.jsonl'), destinoPasta = path.join(pastaDestino, sessao);
+            if (fs.existsSync(destinoJsonl) || fs.existsSync(destinoPasta)) return { status: 409, erro: 'A outra conta já tem uma cópia desta conversa. Nada foi mudado.' };
+            const configOrigem = path.dirname(origem.raiz), configDestino = path.dirname(raizNova);
+            const historicoOrigem = path.join(configOrigem, 'file-history', sessao), historicoDestino = path.join(configDestino, 'file-history', sessao);
+            const copiados = [];
+            try {
+                fs.mkdirSync(pastaDestino, { recursive: true });
+                fs.copyFileSync(origem.arquivo, destinoJsonl); copiados.push(destinoJsonl);
+                if (fs.existsSync(path.join(pastaOrigem, sessao))) { fs.cpSync(path.join(pastaOrigem, sessao), destinoPasta, { recursive: true }); copiados.push(destinoPasta); }
+                if (fs.existsSync(historicoOrigem) && !fs.existsSync(historicoDestino)) { fs.cpSync(historicoOrigem, historicoDestino, { recursive: true }); copiados.push(historicoDestino); }
+                if (fs.statSync(destinoJsonl).size !== fs.statSync(origem.arquivo).size) throw new Error('cópia incompleta');
+            } catch (e) {
+                for (const c of copiados) { try { fs.rmSync(c, { recursive: true, force: true }); } catch (e2) { /* fica para limpar à mão */ } }
+                return { status: 500, erro: 'Não deu para copiar a conversa para a outra conta. Nada foi mudado.' };
+            }
+            // Originais guardados fora de projects/: não aparecem mais na lista, mas dá para desfazer à mão
+            // (o transcript primeiro: se ele não sair, apaga as cópias e nada muda)
+            const guardado = path.join(configOrigem, 'redcode-movidas', projeto);
+            try {
+                fs.mkdirSync(guardado, { recursive: true });
+                fs.renameSync(origem.arquivo, path.join(guardado, sessao + '.jsonl'));
+            } catch (e) {
+                for (const c of copiados) { try { fs.rmSync(c, { recursive: true, force: true }); } catch (e2) { /* fica para limpar à mão */ } }
+                return { status: 409, erro: 'O arquivo da conversa está em uso (VS Code ou outro programa aberto nela?). Feche e tente de novo. Nada foi mudado.' };
+            }
+            try { if (fs.existsSync(path.join(pastaOrigem, sessao))) fs.renameSync(path.join(pastaOrigem, sessao), path.join(guardado, sessao)); } catch (e) { /* a pasta da sessão já foi copiada; a antiga fica */ }
+        }
+        dados.porConversa[k] = entrada;
+        gravaDados(dados);
+        return { status: 200 };
+    } catch (e) {
+        return { status: 500, erro: 'Não deu para trocar a conta: ' + e.message };
+    } finally {
+        trocandoConta.delete(sessao);
+    }
+}
+
+// Conta reserva de cada conta (Configurações › Perfis): a conversa vai para a reserva da conta dela quando esta está sem
+// limite de uso, e volta para a original quando o limite volta. Conta sem reserva configurada não muda nada.
+// Devolve a conta que a conversa deve usar agora
+function contaComLimite(atualId, contaOriginal) {
+    const semLimite = (id) => chat.contaBloqueadaAte(perfis.contaDirDe(id)) > 0;
+    // Já está na reserva: volta para a original assim que o limite dela volta
+    if (contaOriginal && contaOriginal !== atualId && perfis.existeConta(contaOriginal)) return semLimite(contaOriginal) ? atualId : contaOriginal;
+    const reserva = perfis.le().reservas[atualId];
+    if (!reserva) return atualId;
+    return semLimite(atualId) && !semLimite(reserva) && perfis.contaTemLogin(reserva) ? reserva : atualId;
+}
+// Conta em que a conversa está agora: a escolhida para ela, senão a de onde o transcript está, senão a do perfil em uso
+function contaDaConversa(projeto, sessao) {
+    const e = entradaDaConversa(projeto, sessao);
+    if (e && e.claude && perfis.existeConta(e.claude)) return e.claude;
+    const achado = arquivoDaSessao(projeto, sessao);
+    const doTranscript = achado && ['padrao', ...perfis.le().contasClaude.map(c => c.id)].find(id => resolveMin(perfis.raizDaConta(id)) === resolveMin(achado.raiz));
+    return doTranscript || perfis.idsDoPerfilEmUso().claude;
+}
+const MENSAGEM_CONTINUAR = '(O limite de uso da conta anterior acabou no meio da resposta e esta conversa passou para a conta reserva. Continue de onde parou, sem refazer o que já foi feito.)';
+// Uma conversa terminou o turno por falta de limite: passa para a conta reserva (se houver e estiver livre) e continua
+chat.defineAoEstourarLimite(async (conversa) => {
+    if (!conversa.sessionId || conversa.remoto || String(conversa.contaDir).startsWith('remoto:')) return;
+    const projeto = conversa.projeto, sessao = conversa.sessionId;
+    const atualId = contaDaConversa(projeto, sessao);
+    const alvo = contaComLimite(atualId, (entradaDaConversa(projeto, sessao) || {}).contaOriginal || '');
+    if (alvo === atualId) return;
+    // O transcript pode levar alguns segundos para a conversa constar como parada
+    let r = { status: 409 };
+    for (let tentativa = 0; tentativa < 15 && r.status === 409; tentativa++) {
+        r = await moveContaDaConversa(projeto, sessao, alvo, undefined, atualId);
+        if (r.status === 409) await new Promise(ok => setTimeout(ok, 2000));
+    }
+    if (r.status !== 200) { console.warn('Conta reserva: não deu para mover a conversa:', r.erro); return; }
+    const entrada = entradaDaConversa(projeto, sessao);
+    let env;
+    try { env = perfis.envDaConversa(entrada); } catch (e) { return; }
+    await chat.enviar({ cwd: conversa.cwd, sessao, texto: MENSAGEM_CONTINUAR, modelo: conversa.modelo, esforco: conversa.esforco, modo: conversa.modo, env, assinatura: assinaturaDe(entrada) });
+});
+
 // Edições de um arquivo feitas na conversa (Edit, MultiEdit, Write), lidas do transcript
 function diffsDoArquivo(projeto, id, arquivoAlvo) {
     const achado = arquivoDaSessao(projeto, id);
@@ -2800,6 +2916,20 @@ async function rotaChat(req, res, url) {
             if (!perfis.ID.test(gitNova) || !perfis.existeIdentidade(gitNova)) return responde(res, 400, { erro: 'Identidade do Git inválida.' });
             entrada = { claude: claudeNova, git: gitNova };
         }
+        // Conta reserva: a conversa com a conta sem limite de uso vai para a reserva (e volta para a original quando o limite volta)
+        if (corpo.sessao && !chat.rodandoNaSessao(corpo.sessao)) {
+            const atualId = contaDaConversa(corpo.projeto, corpo.sessao), original = (entrada && entrada.contaOriginal) || '';
+            const alvo = contaComLimite(atualId, original);
+            if (alvo !== atualId) {
+                const movida = await moveContaDaConversa(corpo.projeto, corpo.sessao, alvo, undefined, alvo === original ? undefined : atualId);
+                // Não deu para mover: segue na conta atual (a resposta mostra o limite como sempre)
+                if (movida.status === 200) entrada = entradaDaConversa(corpo.projeto, corpo.sessao);
+            }
+        } else if (!corpo.sessao && !limpar) {
+            const contaBase = entrada ? entrada.claude : perfis.idsDoPerfilEmUso().claude;
+            const alvo = contaComLimite(contaBase, '');
+            if (alvo !== contaBase) entrada = { claude: alvo, git: entrada ? entrada.git : perfis.idsDoPerfilEmUso().git, contaOriginal: contaBase };
+        }
         let envConversa = null;
         try { envConversa = entrada ? perfis.envDaConversa(entrada) : null; } catch (e) { return responde(res, 409, { erro: e.message }); }
         // Sempre existe: grava o vínculo (continuação) e a conta/identidade escolhidas, quando a sessão nasce
@@ -2843,6 +2973,7 @@ async function rotaChat(req, res, url) {
         // Conta = a pasta onde o transcript está (procura a conta cuja projects/ é essa raiz)
         const contaAtual = atual.claude || ['padrao', ...perfis.le().contasClaude.map(c => c.id)].find(id => resolveMin(perfis.raizDaConta(id)) === resolveMin(achadoC.raiz)) || 'padrao';
         dados.porConversa[k] = { claude: contaAtual, git, projeto: String(corpo.projeto), sessao: String(corpo.sessao) };
+        if (atual.historicoContas) dados.porConversa[k].historicoContas = atual.historicoContas;
         gravaDados(dados);
         const viva = chat.vivaNaSessao(String(corpo.sessao));
         return responde(res, 200, { ok: true, aplicaDepois: !!(viva && (viva.status === 'rodando' || viva.status === 'parando' || (viva.tarefasBg || []).length)) });
@@ -2875,72 +3006,8 @@ async function rotaChat(req, res, url) {
         return responde(res, 400, { erro: 'Ação inválida.' });
     }
     if (url.pathname === '/api/conversa/mover-conta') {
-        const projeto = String(corpo.projeto || ''), sessao = String(corpo.sessao || ''), nova = String(corpo.claude || '');
-        if (!projeto || !/^[0-9a-f-]{36}$/i.test(sessao) || /[\\/]|\.\./.test(projeto)) return responde(res, 400, { erro: 'sessão inválida' });
-        if (!perfis.ID.test(nova) || !perfis.existeConta(nova)) return responde(res, 400, { erro: 'Conta do Claude inválida.' });
-        const git = corpo.git === undefined ? undefined : String(corpo.git);
-        if (git !== undefined && (!perfis.ID.test(git) || !perfis.existeIdentidade(git))) return responde(res, 400, { erro: 'Identidade do Git inválida.' });
-        if (trocandoConta.has(sessao)) return responde(res, 409, { erro: 'Esta conversa já está trocando de conta.' });
-        trocandoConta.add(sessao);
-        try {
-            const detalhe = detalheSessao(projeto, sessao);
-            if (!detalhe) return responde(res, 404, { erro: 'Conversa não encontrada.' });
-            const trava = travaDaSessao(detalhe, sessao);
-            if (trava) return responde(res, 409, { erro: trava });
-            // Processo parado do painel: fecha e espera ele sair de verdade (o transcript fica aberto até lá)
-            const viva = chat.vivaNaSessao(sessao);
-            if (viva) {
-                if (!chat.fechaSessao(sessao)) return responde(res, 409, { erro: 'A conversa ainda está ocupada. Tente de novo quando ela terminar.' });
-                const t0 = Date.now();
-                while (viva.vivo && Date.now() - t0 < 10000) await new Promise(ok => setTimeout(ok, 200));
-                if (viva.vivo) return responde(res, 409, { erro: 'A conversa ainda está fechando. Tente de novo em alguns segundos.' });
-            }
-            const origem = arquivoDaSessao(projeto, sessao);
-            if (!origem) return responde(res, 404, { erro: 'Conversa não encontrada.' });
-            const raizNova = perfis.raizDaConta(nova);
-            const dados = leDados();
-            dados.porConversa = dados.porConversa || {};
-            const k = chaveConversa(projeto, sessao), atual = dados.porConversa[k] || {};
-            const entrada = { claude: nova, projeto, sessao };
-            const gitFinal = git !== undefined ? git : atual.git;
-            if (gitFinal) entrada.git = gitFinal;
-            if (resolveMin(origem.raiz) !== resolveMin(raizNova)) {
-                const pastaOrigem = path.join(origem.raiz, projeto), pastaDestino = path.join(raizNova, projeto);
-                const destinoJsonl = path.join(pastaDestino, sessao + '.jsonl'), destinoPasta = path.join(pastaDestino, sessao);
-                if (fs.existsSync(destinoJsonl) || fs.existsSync(destinoPasta)) return responde(res, 409, { erro: 'A outra conta já tem uma cópia desta conversa. Nada foi mudado.' });
-                const configOrigem = path.dirname(origem.raiz), configDestino = path.dirname(raizNova);
-                const historicoOrigem = path.join(configOrigem, 'file-history', sessao), historicoDestino = path.join(configDestino, 'file-history', sessao);
-                const copiados = [];
-                try {
-                    fs.mkdirSync(pastaDestino, { recursive: true });
-                    fs.copyFileSync(origem.arquivo, destinoJsonl); copiados.push(destinoJsonl);
-                    if (fs.existsSync(path.join(pastaOrigem, sessao))) { fs.cpSync(path.join(pastaOrigem, sessao), destinoPasta, { recursive: true }); copiados.push(destinoPasta); }
-                    if (fs.existsSync(historicoOrigem) && !fs.existsSync(historicoDestino)) { fs.cpSync(historicoOrigem, historicoDestino, { recursive: true }); copiados.push(historicoDestino); }
-                    if (fs.statSync(destinoJsonl).size !== fs.statSync(origem.arquivo).size) throw new Error('cópia incompleta');
-                } catch (e) {
-                    for (const c of copiados) { try { fs.rmSync(c, { recursive: true, force: true }); } catch (e2) { /* fica para limpar à mão */ } }
-                    return responde(res, 500, { erro: 'Não deu para copiar a conversa para a outra conta. Nada foi mudado.' });
-                }
-                // Originais guardados fora de projects/: não aparecem mais na lista, mas dá para desfazer à mão
-                // (o transcript primeiro: se ele não sair, apaga as cópias e nada muda)
-                const guardado = path.join(configOrigem, 'redcode-movidas', projeto);
-                try {
-                    fs.mkdirSync(guardado, { recursive: true });
-                    fs.renameSync(origem.arquivo, path.join(guardado, sessao + '.jsonl'));
-                } catch (e) {
-                    for (const c of copiados) { try { fs.rmSync(c, { recursive: true, force: true }); } catch (e2) { /* fica para limpar à mão */ } }
-                    return responde(res, 409, { erro: 'O arquivo da conversa está em uso (VS Code ou outro programa aberto nela?). Feche e tente de novo. Nada foi mudado.' });
-                }
-                try { if (fs.existsSync(path.join(pastaOrigem, sessao))) fs.renameSync(path.join(pastaOrigem, sessao), path.join(guardado, sessao)); } catch (e) { /* a pasta da sessão já foi copiada; a antiga fica */ }
-            }
-            dados.porConversa[k] = entrada;
-            gravaDados(dados);
-            return responde(res, 200, { ok: true });
-        } catch (e) {
-            return responde(res, 500, { erro: 'Não deu para trocar a conta: ' + e.message });
-        } finally {
-            trocandoConta.delete(sessao);
-        }
+        const r = await moveContaDaConversa(String(corpo.projeto || ''), String(corpo.sessao || ''), String(corpo.claude || ''), corpo.git === undefined ? undefined : String(corpo.git));
+        return responde(res, r.status, r.status === 200 ? { ok: true } : { erro: r.erro });
     }
     if (url.pathname === '/api/perfis') {
         try {
