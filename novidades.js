@@ -3,6 +3,15 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '1.0.32', data: '2026-12-04', itens: [
+            'Painel de uso com um anel por conta: no modo minimizado, cada conta do Claude aparece como um anel com o maior uso e o nome embaixo, numa linha que ocupa toda a largura da lista. Clique para ver os limites e quando reiniciam. A conta padrão em uso não ganha pílula própria',
+            'Painel de uso completo já na abertura: o nome da conta e os anéis das outras contas aparecem juntos e logo, sem esperar (a última leitura fica guardada e as contas são consultadas ao mesmo tempo)',
+            'Painel de uso aberto cabe na lista: não passa mais por cima da tela ao lado, o botão de minimizar fica visível e cada limite mostra o nome e o reinício em duas linhas',
+            'Conta reserva: a conta Royal 20x pode usar a Claude Teams como plano B quando o limite acaba',
+            'Cada resposta mostra o logo e o nome da conta do Claude que a gerou, e o painel de uso lista sempre todas as outras contas conectadas',
+        ],
+    },
+    {
         versao: '1.0.31', data: '2026-12-04', itens: [
             'Perfis mais claros: em Configurações › Perfis, cada perfil é uma linha com a conta do Claude e a identidade do Git para trocar ali mesmo, com uma bolinha âmbar quando falta o login (e o botão Entrar ao lado). Embaixo, as contas e identidades mostram em quais perfis cada uma é usada, para saber o que muda antes de apagar',
             'Nova conta do Claude no Windows sem erro de permissão: criar a conta não falha mais com "EPERM: operation not permitted, symlink" (a cópia das suas configurações agora ignora os links que o Windows só deixa criar como administrador)',
