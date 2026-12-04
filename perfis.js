@@ -238,7 +238,9 @@ function copiaConfiguracoes(destino) {
             try { fs.writeFileSync(path.join(destino, item), JSON.stringify(semSegredos(JSON.parse(fs.readFileSync(de, 'utf8'))), null, 2)); } catch (e) { /* settings com erro: não copia */ }
             continue;
         }
-        fs.cpSync(de, path.join(destino, item), { recursive: true, force: false, errorOnExist: false });
+        // Symlink fica de fora: no Windows criar symlink exige privilégio (EPERM) e o cache dos plugins (pnpm) tem muitos.
+        // Um item que não copia não impede criar a conta: o Claude Code refaz o que faltar
+        try { fs.cpSync(de, path.join(destino, item), { recursive: true, force: false, errorOnExist: false, filter: (origem) => !fs.lstatSync(origem).isSymbolicLink() }); } catch (e) { /* segue com os outros itens */ }
     }
     // Servidores MCP de nível usuário ficam no ~/.claude.json: só a chave mcpServers
     try {
