@@ -34,10 +34,8 @@ function arvore(cwd, dir) {
     for (const d of fs.readdirSync(real, { withFileTypes: true })) {
         if (OCULTAS.has(d.name)) continue;
         if (itens.length >= 2000) break;
-        const ehPasta = d.isDirectory();
-        let tamanho = 0;
-        if (!ehPasta) try { tamanho = fs.statSync(path.join(real, d.name)).size; } catch (e) { /* sem acesso */ }
-        itens.push({ nome: d.name, tipo: ehPasta ? 'pasta' : 'arquivo', tamanho });
+        // Sem stat por arquivo: em pasta grande travava o servidor (o tamanho nao e usado por quem lista)
+        itens.push({ nome: d.name, tipo: d.isDirectory() ? 'pasta' : 'arquivo', tamanho: 0 });
     }
     return itens.sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome) : a.tipo === 'pasta' ? -1 : 1));
 }
@@ -77,7 +75,7 @@ function padraoDaPasta(real) {
     return PASTAS_1252.some(re => re.test(real)) && EXT_1252.has(path.extname(real).toLowerCase()) ? 'windows-1252' : 'utf8';
 }
 
-function ler(cwd, caminho) {
+function ler(cwd, caminho, forcada) {
     const { real, rel } = dentroDaPasta(cwd, caminho);
     const st = fs.statSync(real);
     if (!st.isFile()) throw erro(400, 'Não é um arquivo.');
@@ -89,7 +87,9 @@ function ler(cwd, caminho) {
     // Só ASCII: vale o padrão da pasta (Royal = Windows-1252), e dá para trocar na barra de status.
     // Com acentos: UTF-8 válido é UTF-8; senão é Windows-1252.
     const soAscii = !buf.some(b => b > 0x7F);
-    const codificacao = soAscii ? padraoDaPasta(real) : utf8Valido(buf) ? 'utf8' : 'windows-1252';
+    let codificacao = soAscii ? padraoDaPasta(real) : utf8Valido(buf) ? 'utf8' : 'windows-1252';
+    // "Reabrir com codificação": a pessoa escolhe como ler, mesmo que a detecção ache outra
+    if (forcada === 'utf8' || forcada === 'windows-1252') codificacao = forcada;
     const texto = codificacao === 'windows-1252' ? decodifica1252(buf) : buf.toString('utf8');
     const crlf = (texto.match(/\r\n/g) || []).length, lfSozinho = (texto.match(/(^|[^\r])\n/g) || []).length;
     const eol = crlf && lfSozinho ? 'misto' : crlf ? 'crlf' : 'lf';
@@ -153,4 +153,53 @@ function diagnosticos(cwd, caminho) {
     });
 }
 
-module.exports = { arvore, ler, salvar, diagnosticos, dentroDaPasta, utf8Valido, decodifica1252 };
+// Formatar documento: Prettier (com o plugin de PHP) e sql-formatter. PHP no modo 5.3 mantém array() e sem sintaxe nova
+const PARSERS = { php: 'php', md: 'markdown', markdown: 'markdown', yml: 'yaml', yaml: 'yaml', scss: 'scss', less: 'less', css: 'css', json: 'json', html: 'html', htm: 'html', js: 'babel', mjs: 'babel', cjs: 'babel', jsx: 'babel', ts: 'typescript', tsx: 'typescript', vue: 'vue', graphql: 'graphql' };
+async function formatar(texto, nome, { tabWidth = 4, useTabs = false } = {}) {
+    const ext = path.extname(String(nome || '')).slice(1).toLowerCase();
+    if (String(texto).length > 2e6) throw erro(413, 'Arquivo grande demais para formatar.');
+    if (ext === 'sql') return require('sql-formatter').format(String(texto), { language: 'mysql', tabWidth, useTabs, keywordCase: 'upper' });
+    const parser = PARSERS[ext];
+    if (!parser) throw erro(415, 'Não há formatador para arquivos .' + (ext || 'sem extensão') + '.');
+    const opcoes = { parser, tabWidth, useTabs, singleQuote: true, printWidth: 120, endOfLine: 'lf' };
+    if (parser === 'php') Object.assign(opcoes, { plugins: ['@prettier/plugin-php'], phpVersion: '5.3' });
+    try { return await require('prettier').format(String(texto), opcoes); } catch (e) { throw erro(422, 'Não consegui formatar: ' + String(e.message).split(/\r?\n/)[0]); }
+}
+
+// Busca de texto nos arquivos da pasta (Ctrl+Shift+F): ignora .git/node_modules/vendor, binários e arquivos grandes
+async function buscar(cwd, consulta, { caso = false, regex = false } = {}) {
+    if (!consulta) return { total: 0, arquivos: 0, itens: [], cortado: false };
+    let er;
+    try { er = new RegExp(regex ? consulta : consulta.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), caso ? '' : 'i'); } catch (e) { throw erro(400, 'Expressão regular inválida.'); }
+    const itens = [], achados = new Set(); let cortado = false, visitados = 0;
+    const raiz = path.resolve(cwd);
+    const limiteDeTempo = Date.now() + 8000;
+    // Cede a vez ao servidor a cada pasta e para depois de 8 s: pasta enorme não trava o painel
+    const anda = async (dir) => {
+        let entradas;
+        try { entradas = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        await new Promise(resolve => setImmediate(resolve));
+        if (Date.now() > limiteDeTempo) { cortado = true; return; }
+        for (const e of entradas) {
+            if (cortado) return;
+            if (Date.now() > limiteDeTempo) { cortado = true; return; }
+            if (e.isDirectory()) { if (!OCULTAS.has(e.name)) await anda(path.join(dir, e.name)); continue; }
+            if (!e.isFile() || ++visitados > 20000) { if (visitados > 20000) cortado = true; continue; }
+            const abs = path.join(dir, e.name);
+            let buf;
+            try { if (fs.statSync(abs).size > 1e6) continue; buf = fs.readFileSync(abs); } catch (x) { continue; }
+            if (buf.subarray(0, 4000).includes(0)) continue;
+            const linhas = (utf8Valido(buf) ? buf.toString('utf8') : decodifica1252(buf)).split(/\r?\n/);
+            for (let n = 0; n < linhas.length; n++) {
+                if (!er.test(linhas[n])) continue;
+                const rel = path.relative(raiz, abs).split(path.sep).join('/');
+                achados.add(rel);
+                if (itens.length >= 500) { cortado = true; return; }
+                itens.push({ arquivo: rel, linha: n + 1, texto: linhas[n].trim().slice(0, 200) });
+            }
+        }
+    };
+    await anda(raiz);
+    return { total: itens.length, arquivos: achados.size, itens, cortado };
+}
+module.exports = { buscar, formatar, arvore, ler, salvar, diagnosticos, dentroDaPasta, utf8Valido, decodifica1252 };

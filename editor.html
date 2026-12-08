@@ -47,6 +47,11 @@ body.embutido[data-tema="claro"] .problemas button { color: #c4312a; }
 .aviso { padding: 6px 12px; background: #33261a; color: #f0b264; border-bottom: 1px solid var(--linha); display: flex; gap: 10px; align-items: center; }
 .aviso button { border: 1px solid #f0b264; border-radius: 6px; padding: 1px 8px; }
 #editor { flex: 1; min-height: 0; min-width: 0; }
+#editorDiff { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+#editorDiff[hidden] { display: none; }
+.diff-barra { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-bottom: 1px solid var(--linha); font-size: 12px; }
+.diff-barra .titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#diffCorpo { flex: 1; min-height: 0; }
 /* Visualização de Markdown (estilo da prévia do VS Code, tema escuro) */
 .area { flex: 1; min-height: 0; display: flex; }
 .area[data-modo="previa"] #editor.escondido-md { display: none; }
@@ -88,6 +93,18 @@ body.embutido[data-tema="claro"] .problemas button { color: #c4312a; }
 .busca input { width: 100%; padding: 8px; background: var(--papel); color: var(--tinta); border: 1px solid var(--linha); border-radius: 6px; font: inherit; }
 .busca .resultado { display: block; width: 100%; text-align: left; padding: 5px 8px; border-radius: 5px; font-family: var(--mono); font-size: 12px; }
 .busca .resultado[aria-selected="true"], .busca .resultado:hover { background: var(--folha); color: var(--voce); }
+.status .st-btn { padding: 0 6px; border-radius: 4px; color: var(--grafite); }
+.status .st-btn:hover { background: var(--realce); color: var(--tinta); }
+/* Lista de escolha (codificação, linguagem...) e busca em arquivos */
+.pk { position: fixed; top: 60px; left: 50%; translate: -50% 0; width: min(620px, 92vw); background: var(--realce); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.45); padding: 6px; z-index: 60; }
+.pk-campo { width: 100%; padding: 8px; background: var(--papel); color: var(--tinta); border: 1px solid var(--linha); border-radius: 6px; font: inherit; }
+.pk-lista { max-height: 320px; overflow: auto; margin-top: 4px; }
+.pk-item { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 5px; }
+.pk-item small { color: var(--grafite); white-space: nowrap; }
+.pk-item[aria-selected="true"], .pk-item:hover { background: var(--folha); color: var(--voce); }
+.pk-vazio { padding: 8px; color: var(--grafite); }
+.pk-opcoes { display: flex; gap: 14px; padding: 6px 4px 0; font-size: 12px; color: var(--grafite); align-items: center; }
+.pk-opcoes #pkConta { margin-left: auto; }
 .recado { position: fixed; bottom: 36px; right: 16px; background: var(--realce); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .recado.visivel { opacity: 1; }
 </style>
@@ -106,7 +123,7 @@ body.embutido[data-tema="claro"] .problemas button { color: #c4312a; }
         <button class="mini" id="btnVscode" title="Abrir este arquivo no VS Code">Abrir no VS Code</button>
     </div>
     <div class="aviso" id="aviso" hidden></div>
-    <div class="area" id="area" data-modo="codigo"><div id="editor" hidden></div><div class="previa-md" id="previa" hidden></div></div>
+    <div class="area" id="area" data-modo="codigo"><div id="editor" hidden></div><div id="editorDiff" hidden><div class="diff-barra"><span class="titulo" id="diffTitulo"></span><button class="mini" id="diffLado" title="Alterna entre lado a lado e linhas juntas">Linhas juntas</button><button class="mini" id="diffFecha">Fechar diff</button></div><div id="diffCorpo"></div></div><div class="previa-md" id="previa" hidden></div></div>
     <div class="vazio" id="vazio">Escolha um arquivo à esquerda ou use Ctrl + P.</div>
     <div class="problemas" id="problemas" hidden></div>
 </section>
@@ -125,5 +142,6 @@ body.embutido[data-tema="claro"] .problemas button { color: #c4312a; }
 <script src="/vendor/monaco/loader.js"></script>
 <script src="/editor.js"></script>
 <script src="/editor-md.js"></script>
+<script src="/editor-recursos.js"></script>
 </body>
 </html>

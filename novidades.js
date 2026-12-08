@@ -3,7 +3,44 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
-        versao: '1.0.32', data: '2026-12-04', itens: [
+        versao: '2.0.0', data: '2026-12-08',
+        capa: { titulo: 'Red Code', destaque: '2.0', resumo: 'Configurações redesenhadas, uma Nova conversa que aceita prints e sugere a pasta certa, e carregamentos com a cara de cada tela. Prefere o jeito antigo? Ligue o visual Clássico.' },
+        cartoes: [
+            { tipo: 'novo', titulo: 'Nova conversa com prints', texto: 'Cole, arraste ou anexe prints e arquivos. Pelo que você escreve, o Red Code escolhe a pasta e diz por quê.', demo: 'nova' },
+            { tipo: 'melhoria', titulo: 'Configurações de cara nova', texto: 'As 17 abas foram redesenhadas: pré-visualização ao vivo, régua de autonomia, calendário das tarefas, teclado dos atalhos e mais.', demo: 'config' },
+            { tipo: 'novo', titulo: 'Visual clássico', texto: 'Em Configurações › Geral › Visual, as telas novas voltam ao jeito anterior quando você quiser.', demo: 'classico' },
+        ],
+        itens: [
+            'Nova conversa: a mensagem fica no centro, com Anexar, pasta, modelo e esforço em chips logo abaixo; Ctrl+Enter começa',
+            'Prints e arquivos na conversa nova: cole (Ctrl+V), arraste para a caixa ou use Anexar (até 10, de até 10 MB cada)',
+            'Pasta sugerida pelo que você escreve: o Red Code compara o pedido com os assuntos de cada projeto (pastas, arquivos, CLAUDE.md, README e títulos das conversas) e troca a pasta quando uma ganha com folga, com Trocar e Desfazer',
+            'Lista de pastas com as sugeridas no topo, os recentes e "Outra pasta…" para escolher no computador',
+            'Conta do Claude e identidade do Git sempre à vista ao começar uma conversa; "Cópia isolada" aparece só quando a pasta é um repositório git',
+            'Configurações redesenhadas: Geral com pré-visualização ao vivo, Claude Code com régua de autonomia, Perfis em abas com busca, Regras com estado e índice, Skills em lista e detalhe, Conectores agrupados com interruptor, Plugins com menu ···, Hooks em linha do tempo, Agendadas em calendário da semana, Fila em quadro, Worktrees em lista e detalhe, GitHub por branch, Extensões com instalação em 3 passos, Integrações com os passos no lugar, Atalhos com teclado que acende, Sistema com o boletim da versão e Desenvolvedor com estado e cartões',
+            'Carregamentos com a cara de cada tela: no lugar do "Carregando…", linhas que se escrevem sozinhas no formato da tela (Configurações, conectores, commits, arquivos, diff e árvore das extensões)',
+            'Visual clássico: em Configurações › Geral › Visual, as Configurações, a Nova conversa, os carregamentos e as Novidades voltam ao jeito anterior (a barra lateral continua no seu próprio interruptor, Novo ou Legado)',
+            'Editor: diff lado a lado ao abrir um arquivo alterado, e formatação de PHP e SQL',
+            'Tela de abertura do app nova, com o passo atual e um fio de progresso',
+            'Ícone do Red Code em todas as janelas, na barra de tarefas e no .exe',
+            'Comentário enviado durante uma resposta: dá para desistir enquanto o Claude ainda não leu',
+            'Capa do player: aparece mesmo quando o app publica o título antes da imagem',
+            'Correção: trocar de aba rápido nas Configurações não mostra mais o conteúdo da aba anterior',
+            'Correção: uma conta sem nome não quebra mais o painel de uso',
+            'Correção: GitHub e Worktrees sem conversa aberta mostram um aviso claro em vez de um erro técnico',
+            'Correção: "Pensando…" não fica mais preso numa conversa que já parou',
+        ],
+    },
+    {
+        versao: '1.0.32', data: '2026-12-04',
+        // Capa e cartões (opcionais): a janela de novidades mostra isto em destaque e deixa os itens em "Ver todos os ajustes".
+        // Cartão: tipo (novo | melhoria | correcao), titulo, texto e demo (aneis | reserva | resposta, definidas no index.html)
+        capa: { titulo: 'Seus limites de uso,', destaque: 'numa olhada só', resumo: 'Um anel por conta, tudo carregado já na abertura. Mais algumas melhorias para você não perder tempo.' },
+        cartoes: [
+            { tipo: 'novo', titulo: 'Um anel por conta', texto: 'Sessão, semanal e por modelo. Fica âmbar a partir de 70% e vermelho a partir de 90%, com o horário em que reinicia.', demo: 'aneis' },
+            { tipo: 'novo', titulo: 'Conta reserva', texto: 'Acabou o limite? A conversa passa sozinha para a conta reserva e volta quando o limite renova.', demo: 'reserva' },
+            { tipo: 'melhoria', titulo: 'Cada resposta diz quem a gerou', texto: 'Logo e nome da conta do Claude aparecem em cada resposta.', demo: 'resposta' },
+        ],
+        itens: [
             'Painel de uso com um anel por conta: no modo minimizado, cada conta do Claude aparece como um anel com o maior uso e o nome embaixo, numa linha que ocupa toda a largura da lista. Clique para ver os limites e quando reiniciam. A conta padrão em uso não ganha pílula própria',
             'Painel de uso completo já na abertura: o nome da conta e os anéis das outras contas aparecem juntos e logo, sem esperar (a última leitura fica guardada e as contas são consultadas ao mesmo tempo)',
             'Painel de uso aberto cabe na lista: não passa mais por cima da tela ao lado, o botão de minimizar fica visível e cada limite mostra o nome e o reinício em duas linhas',

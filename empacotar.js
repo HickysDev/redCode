@@ -47,6 +47,13 @@ function principal() {
     fs.renameSync(path.join(DESTINO, 'electron.exe'), path.join(DESTINO, 'Red Code.exe'));
     fs.rmSync(path.join(DESTINO, 'resources', 'default_app.asar'), { force: true });
 
+    // Ícone do Red Code dentro do próprio .exe: sem isso, atalho, barra de tarefas e Explorer mostram o do Electron
+    // (o .ico é gerado pelo app na pasta desktop; rode "npm run desktop" uma vez se não existir)
+    const ico = path.join(RAIZ, 'desktop', 'red-code.ico');
+    if (!fs.existsSync(ico)) throw new Error('desktop/red-code.ico não existe: abra o app uma vez (npm run desktop) para gerá-lo.');
+    passo('Gravando o ícone do Red Code no executável');
+    execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(RAIZ, 'ferramentas', 'embute-icone.ps1'), '-Exe', path.join(DESTINO, 'Red Code.exe'), '-Ico', ico], { stdio: 'inherit' });
+
     passo('Copiando o app');
     const app = path.join(DESTINO, 'resources', 'app');
     fs.mkdirSync(path.join(app, 'desktop'), { recursive: true });

@@ -703,6 +703,13 @@ app.whenReady().then(async () => {
     if (!primeiraInstancia) return;
     app.setAppUserModelId(AUMID);
     garanteAtalhoMenuIniciar();
+    // Toda janela (abertura, navegador, editor, filhas) leva o ícone do Red Code; reaplica ao mostrar/restaurar,
+    // porque o Windows recria o botão da barra de tarefas e pode voltar ao ícone do electron.exe
+    app.on('browser-window-created', (_ev, win) => {
+        marcaJanela(win);
+        ['ready-to-show', 'show', 'restore'].forEach(evento => win.on(evento, () => { if (!win.isDestroyed()) marcaJanela(win); }));
+        win.webContents.on('did-finish-load', () => { if (!win.isDestroyed()) marcaJanela(win); });
+    });
     bandeja = new Tray(icone(16));
     bandeja.on('click', mostraJanela);
     // Aberto pelo Windows (escondido na bandeja) não mostra a tela de abertura

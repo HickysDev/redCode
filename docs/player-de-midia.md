@@ -8,6 +8,9 @@ controles de mídia do sistema, com tocar/pausar, próxima e anterior.
 - `midia.ps1` (um PowerShell só, ligado enquanto a tela pergunta; 60 s sem perguntar, desliga):
   confere **a cada ~120 ms** só o app e o tocar/pausar (leitura barata); mudou, lê na hora título,
   capa (só quando a música muda) e posição. Leitura completa também a cada 900 ms.
+- Spotify e navegador publicam o título antes da imagem: se a capa vem vazia ou igual à da música
+  anterior, o script tenta de novo a cada 300 ms por ~6 s (`$tentativasCapa`) e manda a capa assim
+  que ela muda.
 - `midia.js`: cada mudança ganha um **número de versão**. `GET /api/midia?versao=N` segura a resposta
   até mudar (até 20 s). A página fica nesse laço (`vigiaMidia`), então tocar/pausar de fora aparece
   em ~100-170 ms.

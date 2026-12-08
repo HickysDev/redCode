@@ -480,7 +480,7 @@ function liberaFontes(html) {
 function htmlWebview(id, viewId) {
     const h = hosts.get(id);
     const v = h && h.html.get(String(viewId));
-    let html = liberaFontes(v ? v.html : '<!DOCTYPE html><html><head></head><body><p style="opacity:.7">Carregando…</p></body></html>');
+    let html = liberaFontes(v ? v.html : '<!DOCTYPE html><html><head></head><body><style>@keyframes g{to{transform:rotate(360deg)}}</style><div role="status" aria-label="Carregando"><svg viewBox="-1.15 -1.15 2.3 2.3" width="22" height="22" style="margin:16px;color:#e8483d;animation:g 4s linear infinite"><g stroke="currentColor" stroke-width="0.24" stroke-linecap="round"><line x1="0" y1="0" x2="0.99" y2="0.14"/><line x1="0" y1="0" x2="0.23" y2="0.91"/><line x1="0" y1="0" x2="-0.6" y2="0.67"/><line x1="0" y1="0" x2="-0.99" y2="-0.14"/><line x1="0" y1="0" x2="-0.23" y2="-0.91"/><line x1="0" y1="0" x2="0.6" y2="-0.67"/></g></svg></div></body></html>');
     // Depois do <head> (ou no começo, se não houver): antes do <meta> de CSP da extensão
     const m = html.match(/<head[^>]*>/i);
     html = m ? html.slice(0, m.index + m[0].length) + PONTE_WEBVIEW + html.slice(m.index + m[0].length) : PONTE_WEBVIEW + html;

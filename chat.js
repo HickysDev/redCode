@@ -89,9 +89,10 @@ function criaFila() {
 
 // Mensagem do usuário; imagens vão como blocos de conteúdo (o modelo vê a imagem).
 // prioridade 'next': comentário feito no meio do trabalho entra no próximo passo, sem interromper
-function mensagemUsuario(texto, imagens, prioridade) {
+function mensagemUsuario(texto, imagens, prioridade, uuid) {
     return {
         type: 'user',
+        ...(uuid ? { uuid } : {}),
         parent_tool_use_id: null,
         ...(prioridade ? { priority: prioridade } : {}),
         message: {
@@ -277,8 +278,11 @@ async function enviar({ cwd, sessao, texto, modelo, esforco, modo, imagens = [],
     }
     if (viva && (viva.status === 'rodando' || viva.status === 'parando')) {
         // Comentário no meio do trabalho: entra no próximo passo; o modo não muda agora
-        viva.fila.push(mensagemUsuario(texto, imagens, 'next'));
-        registraEnfileirada(viva, texto);
+        // O uuid permite desistir do comentário enquanto o Claude ainda não o leu
+        const idComentario = crypto.randomUUID();
+        viva.fila.push(mensagemUsuario(texto, imagens, 'next', idComentario));
+        registraEnfileirada(viva, texto, idComentario);
+        viva.ultimoComentarioId = idComentario;
         viva.comentarios = (viva.comentarios || 0) + 1;
         viva.ultimoUso = Date.now();
         return viva;
@@ -498,6 +502,16 @@ async function pararTarefa(chave, id) {
     return true;
 }
 
+// Desiste de um comentário que ainda está na fila do Claude (só funciona se ele ainda não o leu)
+async function cancelaComentario(sessionId, id) {
+    const conversa = vivaNaSessao(sessionId);
+    if (!conversa || !id) return false;
+    let cancelado = false;
+    try { cancelado = !!(await conversa.q.cancelAsyncMessage(String(id))); } catch (e) { return false; }
+    if (cancelado && conversa.enfileiradas) conversa.enfileiradas = conversa.enfileiradas.filter(i => i.id !== id);
+    return cancelado;
+}
+
 // Interrompe a resposta em andamento; o processo continua vivo para a próxima mensagem
 async function parar(chave) {
     const conversa = conversas.get(chave);
@@ -690,8 +704,8 @@ async function acaoMcp(sessionId, servidor, acao) {
 }
 
 // Mensagem entregue à fila do processo e ainda não vista no transcript: a Tasks mostra como "na fila"
-function registraEnfileirada(viva, texto) {
-    (viva.enfileiradas = viva.enfileiradas || []).push({ texto: String(texto || '').slice(0, 400), hora: new Date().toISOString() });
+function registraEnfileirada(viva, texto, id) {
+    (viva.enfileiradas = viva.enfileiradas || []).push({ texto: String(texto || '').slice(0, 400), hora: new Date().toISOString(), id });
     if (viva.enfileiradas.length > 20) viva.enfileiradas.splice(0, viva.enfileiradas.length - 20);
 }
 // Listas vivas (por referência) para o servidor podar o que já apareceu no transcript
@@ -729,4 +743,4 @@ function agentesRodandoNa(chave) {
     return !!(c && c.sessionId && temAgentesRodando(c.projeto, c.sessionId));
 }
 
-module.exports = { contaBloqueadaAte, defineAoEstourarLimite, CHAT_DIR, ehChat, agentesRodandoNa, enfileiradas, voltarArquivos, ramificar, statusMcp, acaoMcp, comandosDisponiveis, usoDoPlano, modelosDisponiveis, configura, enviar, responder, parar, pararTarefa, trocaModo, fechaOciosas, fechaSessao, estado, rodandoNaSessao, vivaNaSessao, pastaDoProjeto, MODOS };
+module.exports = { contaBloqueadaAte, defineAoEstourarLimite, CHAT_DIR, ehChat, agentesRodandoNa, enfileiradas, voltarArquivos, ramificar, statusMcp, acaoMcp, comandosDisponiveis, usoDoPlano, modelosDisponiveis, configura, enviar, responder, parar, cancelaComentario, pararTarefa, trocaModo, fechaOciosas, fechaSessao, estado, rodandoNaSessao, vivaNaSessao, pastaDoProjeto, MODOS };

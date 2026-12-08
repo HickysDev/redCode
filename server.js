@@ -812,7 +812,9 @@ function situacaoSessao(estado, mtime, id) {
         && Date.now() - Date.parse(ultimoEvento.hora || 0) < 15 * 60 * 1000;
     // Pensando: a última coisa gravada foi sua mensagem ou um resultado e a resposta ainda não chegou.
     // O transcript fica parado enquanto o modelo pensa (já passou de 3 min), então vale até 15 min
-    const pensando = !!estado.esperaModelo && Date.now() - mtime < 15 * 60 * 1000;
+    // Conta a partir da hora em que a espera comecou, nao do mtime: linhas de bastidor (last-prompt, cost-state) renovavam o mtime
+    // e deixavam "Pensando..." preso em conversa que ja tinha parado
+    const pensando = !!estado.esperaModelo && Date.now() - mtime < 15 * 60 * 1000 && Date.now() - Date.parse(estado.esperaModelo) < 15 * 60 * 1000;
     const recente = Date.now() - mtime < SEGUNDOS_ATIVA * 1000 || ferramentaAberta || pensando;
     const ativa = (!estado.turnoEncerrado && !estado.pergunta && recente) || (agentesRodando > 0 && !estado.pergunta);
     return { ativa, esperando: !ativa && (estado.turnoEncerrado || !!estado.pergunta), agentesRodando, agentesTipos };
@@ -2213,6 +2215,40 @@ function exportaMarkdown(projeto, id) {
 }
 
 // Projetos conhecidos (pastas onde já houve conversa), para iniciar conversa nova
+// Assuntos de cada projeto, para a Nova conversa sugerir a pasta pelo texto: nomes de pastas e arquivos
+// até 2 níveis, títulos do CLAUDE.md e do README.md, nome e descrição do package.json e títulos das conversas
+const cacheAssuntos = new Map();
+const palavrasDe = (texto) => String(texto || '').replace(/([a-z])([A-Z])/g, '$1 $2').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split(/[^a-z0-9]+/).filter(p => p.length >= 4 && !/^\d+$/.test(p));
+function assuntosDoProjeto(cwd, titulos) {
+    const antes = cacheAssuntos.get(cwd.toLowerCase());
+    if (antes && Date.now() - antes.quando < 10 * 60 * 1000) return antes.palavras;
+    const conta = {};
+    const soma = (texto, peso) => { for (const p of palavrasDe(texto)) conta[p] = (conta[p] || 0) + peso; };
+    let vistos = 0;
+    const varre = (dir, nivel) => {
+        let itens = [];
+        try { itens = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        for (const d of itens) {
+            if (++vistos > 1500) return;
+            if (d.name.startsWith('.')) continue;
+            if (d.isDirectory()) {
+                if (PASTAS_IGNORADAS.has(d.name)) continue;
+                soma(d.name, 2);
+                if (nivel < 2) varre(path.join(dir, d.name), nivel + 1);
+            } else soma(d.name.replace(/\.[^.]+$/, ''), 1);
+        }
+    };
+    varre(cwd, 1);
+    for (const arq of ['CLAUDE.md', 'README.md']) {
+        try { for (const l of fs.readFileSync(path.join(cwd, arq), 'utf8').slice(0, 60000).split(/\r?\n/)) if (/^#{1,3}\s/.test(l)) soma(l, 3); } catch (e) { /* sem o arquivo */ }
+    }
+    try { const pacote = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')); soma(pacote.name, 3); soma(pacote.description, 3); } catch (e) { /* sem package.json */ }
+    for (const t of titulos) soma(t, 3);
+    const palavras = Object.fromEntries(Object.entries(conta).sort((a, b) => b[1] - a[1]).slice(0, 400));
+    cacheAssuntos.set(cwd.toLowerCase(), { quando: Date.now(), palavras });
+    return palavras;
+}
 function listaProjetos() {
     const vistos = new Map();
     for (const s of listaSessoes()) {
@@ -2437,6 +2473,48 @@ function diffsDoArquivo(projeto, id, arquivoAlvo) {
     }
     return { edicoes: lista, cortado: !!lista.cortado };
 }
+// Arquivos mexidos por cada conversa (Edit, MultiEdit, Write, NotebookEdit), lidos dos transcripts; guarda por data de modificacao
+const cacheArquivosDaConversa = new Map();
+function arquivosDaConversa(arquivo) {
+    const stat = fs.statSync(arquivo);
+    const guardado = cacheArquivosDaConversa.get(arquivo);
+    if (guardado && guardado.mtime === stat.mtimeMs) return guardado.lista;
+    const lista = new Set();
+    for (const linha of fs.readFileSync(arquivo, 'utf8').split('\n')) {
+        if (!linha.includes('"tool_use"') || !(linha.includes('file_path') || linha.includes('notebook_path'))) continue;
+        let r;
+        try { r = JSON.parse(linha); } catch (e) { continue; }
+        if (r.type !== 'assistant') continue;
+        for (const b of (r.message && r.message.content) || []) {
+            if (b.type !== 'tool_use' || !b.input || !['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(b.name)) continue;
+            const alvo = b.input.file_path || b.input.notebook_path;
+            if (alvo) lista.add(path.resolve(String(alvo)).toLowerCase());
+        }
+    }
+    cacheArquivosDaConversa.set(arquivo, { mtime: stat.mtimeMs, lista });
+    return lista;
+}
+// Para o painel Git: quais conversas (dos ultimos 14 dias) mexeram em arquivos deste repositorio
+function conversasDoRepositorio(raiz) {
+    const base = path.resolve(raiz).toLowerCase() + path.sep;
+    const limite = Date.now() - 14 * 24 * 3600 * 1000;
+    const conversas = [], arquivos = {};
+    for (const s of listaSessoes({ semVigia: true })) {
+        if (s.chat || s.remoto || s.atualizado < limite) continue;
+        const achado = arquivoDaSessao(s.projeto, s.id);
+        if (!achado) continue;
+        let lista;
+        try { lista = arquivosDaConversa(achado.arquivo); } catch (e) { continue; }
+        let indice = -1;
+        for (const alvo of lista) {
+            if (!alvo.startsWith(base)) continue;
+            if (indice < 0) { indice = conversas.length; conversas.push({ projeto: s.projeto, id: s.id, titulo: s.titulo, atualizado: s.atualizado }); }
+            const rel = alvo.slice(base.length).split(path.sep).join('/');
+            (arquivos[rel] = arquivos[rel] || []).push(indice);
+        }
+    }
+    return { conversas, arquivos };
+}
 // git diff atual do arquivo (só leitura). Arquivos Latin-1 (Royal) são lidos como tal.
 function gitDiff(cwd, arquivo) {
     return new Promise((resolve) => {
@@ -2531,6 +2609,15 @@ async function rotaChat(req, res, url) {
         return responde(res, 200, chat.estado());
     }
     if (url.pathname === '/api/projetos' && req.method === 'GET') return responde(res, 200, listaProjetos());
+    if (url.pathname === '/api/projetos/assuntos' && req.method === 'GET') {
+        const sessoes = listaSessoes();
+        const assuntos = {};
+        for (const p of listaProjetos()) {
+            if (p.semProjeto) continue;
+            assuntos[p.cwd] = assuntosDoProjeto(p.cwd, sessoes.filter(x => x.cwd && x.cwd.toLowerCase() === p.cwd.toLowerCase()).map(x => x.titulo || ''));
+        }
+        return responde(res, 200, assuntos);
+    }
     if (url.pathname === '/api/remotos' && req.method === 'GET') {
         return responde(res, 200, { versaoClaude: remoto.VERSAO_CLAUDE, temChave: remoto.temChave(), servidores: remoto.lista(leDados()).map(r => ({ ...r, estado: remoto.estadoServidor.get(r.id) || null })) });
     }
@@ -2552,7 +2639,9 @@ async function rotaChat(req, res, url) {
                 const q = (k) => url.searchParams.get(k);
                 if (url.pathname === '/api/git/estado') return responde(res, 200, await gitScm.estado(cwd));
                 if (url.pathname === '/api/git/diff') return responde(res, 200, { diff: await gitScm.diff(cwd, q('arquivo'), q('staged') === '1', q('inteiro') === '1') });
+                if (url.pathname === '/api/git/versoes') return responde(res, 200, await gitScm.versoes(cwd, q('arquivo'), q('modo'), q('hash')));
                 if (url.pathname === '/api/git/log') return responde(res, 200, await gitScm.log(cwd, q('n')));
+                if (url.pathname === '/api/git/por-conversa') return responde(res, 200, conversasDoRepositorio(q('raiz') || cwd));
                 if (url.pathname === '/api/git/commit') return responde(res, 200, q('arquivo') ? { diff: await gitScm.commit(cwd, q('hash'), q('arquivo'), q('inteiro') === '1') } : await gitScm.commit(cwd, q('hash')));
                 if (url.pathname === '/api/git/branches') return responde(res, 200, await gitScm.branches(cwd));
                 if (url.pathname === '/api/git/a-subir') return responde(res, 200, { commits: await gitScm.aSubir(cwd), hooks: await gitScm.hooksComEfeito(cwd) });
@@ -2634,11 +2723,12 @@ async function rotaChat(req, res, url) {
                 const dentro = abs.toLowerCase().startsWith(path.resolve(cwd).toLowerCase() + path.sep);
                 // Fora da pasta da conversa: só abre se a própria conversa editou esse arquivo
                 const lido = !dentro && editadoNaSessao(url.searchParams.get('projeto'), url.searchParams.get('sessao'), abs)
-                    ? editorArquivos.ler(path.dirname(abs), path.basename(abs)) : editorArquivos.ler(cwd, caminho);
+                    ? editorArquivos.ler(path.dirname(abs), path.basename(abs), url.searchParams.get('codificacao')) : editorArquivos.ler(cwd, caminho, url.searchParams.get('codificacao'));
                 // Retrato: base para descobrir o que um comando mudar depois neste arquivo
                 guardaRetrato(lido.caminho, lido.conteudo);
                 return responde(res, 200, lido);
             }
+            if (url.pathname === '/api/editor/buscar') return responde(res, 200, await editorArquivos.buscar(cwd, url.searchParams.get('q') || '', { caso: url.searchParams.get('caso') === '1', regex: url.searchParams.get('regex') === '1' }));
             if (url.pathname === '/api/editor/diagnosticos') return responde(res, 200, await editorArquivos.diagnosticos(cwd, url.searchParams.get('caminho')));
         } catch (e) { return responde(res, e.status || 500, { erro: e.message }); }
         return responde(res, 404, { erro: 'não encontrado' });
@@ -2741,6 +2831,11 @@ async function rotaChat(req, res, url) {
             }
             return responde(res, 200, await worktrees.remover(corpo.cwd, String(corpo.caminho || '')));
         } catch (e) { return responde(res, 400, { erro: e.message }); }
+    }
+    if (url.pathname === '/api/editor/formatar') {
+        if (!pastaConhecida(corpo.cwd)) return responde(res, 403, { erro: 'Pasta de projeto desconhecida.' });
+        try { return responde(res, 200, { texto: await editorArquivos.formatar(corpo.texto, corpo.nome, { tabWidth: Math.min(8, Math.max(1, Number(corpo.tabWidth) || 4)), useTabs: !!corpo.useTabs }) }); }
+        catch (e) { return responde(res, e.status || 500, { erro: e.message }); }
     }
     if (url.pathname === '/api/editor/salvar') {
         if (!pastaConhecida(corpo.cwd)) return responde(res, 403, { erro: 'Pasta de projeto desconhecida.' });
@@ -2957,7 +3052,13 @@ async function rotaChat(req, res, url) {
             cwd, sessao: corpo.sessao, texto: texto + textoExtra, modelo: corpo.modelo, esforco: corpo.esforco,
             modo: corpo.modo, imagens: imagensAnexas, aoCriarSessao, env: envConversa, assinatura: assinaturaDe(entrada),
         });
-        return responde(res, 200, { chave: conversa.chave, projeto: conversa.projeto });
+        return responde(res, 200, { chave: conversa.chave, projeto: conversa.projeto, comentarioId: corpo.sessao ? conversa.ultimoComentarioId : undefined });
+    }
+    // Desistir de um comentário que ainda não foi lido pelo Claude
+    if (url.pathname === '/api/chat/cancelar-comentario') {
+        if (!corpo.sessao || /[\\/]|\.\./.test(String(corpo.sessao))) return responde(res, 400, { erro: 'sessão inválida' });
+        const cancelado = await chat.cancelaComentario(String(corpo.sessao), String(corpo.id || ''));
+        return responde(res, 200, { cancelado });
     }
     if (url.pathname === '/api/conversa/conta') {
         if (!corpo.projeto || !corpo.sessao || /[\\/]|\.\./.test(String(corpo.projeto) + String(corpo.sessao))) return responde(res, 400, { erro: 'sessão inválida' });
@@ -3269,6 +3370,10 @@ const servidor = http.createServer(async (req, res) => {
             res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
             return res.end(fs.readFileSync(path.join(__dirname, 'editor-md.js')));
         }
+        if (url.pathname === '/editor-recursos.js') {
+            res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+            return res.end(fs.readFileSync(path.join(__dirname, 'editor-recursos.js')));
+        }
         if (url.pathname === '/editor.js') {
             res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
             return res.end(fs.readFileSync(path.join(__dirname, 'editor.js')));
@@ -3311,7 +3416,7 @@ const servidor = http.createServer(async (req, res) => {
             res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff' });
             return res.end(fs.readFileSync(arq));
         }
-        if (url.pathname.startsWith('/api/chat/') || url.pathname === '/api/auth/entrar' || url.pathname === '/api/auth/cancelar' || url.pathname === '/api/auth/codigo' || url.pathname === '/api/plugins/acao' || url.pathname.startsWith('/api/git/') || ['/api/projetos', '/api/dados', '/api/favorito', '/api/grupos', '/api/voz', '/api/terminal/externo', '/api/arquivar-auto', '/api/renomear', '/api/arquivar', '/api/versao', '/api/reiniciar', '/api/diff', '/api/mcp', '/api/mcp/acao', '/api/plugins', '/api/editor/arvore', '/api/editor/arquivo', '/api/editor/salvar', '/api/editor/diagnosticos', '/api/por-comando', '/api/por-comando/vivo', '/api/worktree/repo', '/api/worktrees', '/api/resolver-arquivo', '/api/worktree/criar', '/api/worktree/remover', '/api/busca', '/api/resumo-dia', '/api/modelos-pedido', '/api/github', '/api/hooks', '/api/trello', '/api/automacao', '/api/agendamentos', '/api/agendamentos/rodar', '/api/fila', '/api/pastas', '/api/navegador', '/api/agentes', '/api/perfis', '/api/conversa/conta', '/api/conversa/mover-conta', '/api/remotos', '/api/economia'].includes(url.pathname)) return await rotaChat(req, res, url);
+        if (url.pathname.startsWith('/api/chat/') || url.pathname === '/api/auth/entrar' || url.pathname === '/api/auth/cancelar' || url.pathname === '/api/auth/codigo' || url.pathname === '/api/plugins/acao' || url.pathname.startsWith('/api/git/') || ['/api/projetos', '/api/projetos/assuntos', '/api/dados', '/api/favorito', '/api/grupos', '/api/voz', '/api/terminal/externo', '/api/arquivar-auto', '/api/renomear', '/api/arquivar', '/api/versao', '/api/reiniciar', '/api/diff', '/api/mcp', '/api/mcp/acao', '/api/plugins', '/api/editor/arvore', '/api/editor/arquivo', '/api/editor/salvar', '/api/editor/diagnosticos', '/api/editor/buscar', '/api/editor/formatar', '/api/por-comando', '/api/por-comando/vivo', '/api/worktree/repo', '/api/worktrees', '/api/resolver-arquivo', '/api/worktree/criar', '/api/worktree/remover', '/api/busca', '/api/resumo-dia', '/api/modelos-pedido', '/api/github', '/api/hooks', '/api/trello', '/api/automacao', '/api/agendamentos', '/api/agendamentos/rodar', '/api/fila', '/api/pastas', '/api/navegador', '/api/agentes', '/api/perfis', '/api/conversa/conta', '/api/conversa/mover-conta', '/api/remotos', '/api/economia'].includes(url.pathname)) return await rotaChat(req, res, url);
         if (url.pathname === '/api/auth/estado') {
             if (!requisicaoConfiavel(req)) return responde(res, 403, { erro: 'pedido recusado: origem não é o painel' });
             return responde(res, 200, await login.estado());

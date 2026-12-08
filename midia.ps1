@@ -42,6 +42,9 @@ while (-not $gerente) {
 }
 $ultimoJson = ''
 $musicaDaCapa = ''
+$ultimaCapa = ''
+# Spotify e navegador publicam o título antes da imagem: sem capa (ou ainda a da música anterior), tenta de novo por ~6 s
+$tentativasCapa = 0
 # Leitura rápida a cada ~120 ms (só o app e o tocar/pausar, que é barato); mudou -> lê tudo na hora. A completa
 # (título, capa, posição) também roda a cada 900 ms
 $ultimoRapido = ''
@@ -76,7 +79,7 @@ while ($true) {
     $proximaCompleta = [DateTime]::UtcNow.AddMilliseconds(900)
     try {
         $sessao = $gerente.GetCurrentSession()
-        if (-not $sessao) { $estado = [ordered]@{ nada = $true }; $musicaDaCapa = '' }
+        if (-not $sessao) { $estado = [ordered]@{ nada = $true }; $musicaDaCapa = ''; $tentativasCapa = 0 }
         else {
             $p = Espera ($sessao.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
             $info = $sessao.GetPlaybackInfo()
@@ -88,10 +91,17 @@ while ($true) {
                 atualizadoEm = $linhaTempo.LastUpdatedTime.ToUnixTimeMilliseconds()
             }
             $musica = "$($p.Title)|$($p.Artist)|$($p.AlbumTitle)"
-            if ($musica -ne $musicaDaCapa) {
+            $musicaNova = $musica -ne $musicaDaCapa
+            if ($musicaNova -or $tentativasCapa -gt 0) {
                 try { $capa = LeCapa $p } catch { $capa = $null }
-                $estado.capa = if ($capa) { $capa } else { '' }
+                if (-not $capa) { $capa = '' }
+                if ($musicaNova) { $tentativasCapa = 20; $capaAnterior = $ultimaCapa }
+                # Capa nova de verdade: mostra e para de tentar. Igual à da música anterior (ou vazia): mostra, mas segue tentando
+                if ($capa -and $capa -ne $capaAnterior) { $tentativasCapa = 0 } else { $tentativasCapa-- }
+                if ($musicaNova -or $capa -ne $ultimaCapa) { $estado.capa = $capa; $ultimaCapa = $capa }
                 $musicaDaCapa = $musica
+                # Enquanto espera a capa, a leitura completa volta em 300 ms (e não em 900)
+                if ($tentativasCapa -gt 0) { $proximaCompleta = [DateTime]::UtcNow.AddMilliseconds(300) }
             }
         }
         $json = $estado | ConvertTo-Json -Compress

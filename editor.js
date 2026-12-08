@@ -111,6 +111,7 @@ function criaAba(d) {
 }
 function sujo(aba) { return aba.modelo.getAlternativeVersionId() !== aba.salvoVersao; }
 function ativa(aba) {
+    fechaDiff();
     atual = aba;
     $('vazio').hidden = true; $('editor').hidden = false;
     editor.setModel(aba.modelo);
@@ -134,7 +135,8 @@ function avisaPagina() {
         window.parent.editorEmbutidoMudou?.(CWD, {
             caminho: atual ? atual.caminho : '', linha: pos ? pos.lineNumber : 1, coluna: pos ? pos.column : 1,
             codificacao: atual ? atual.codificacao : '', eol: atual ? atual.eol : '', travada: !!(atual && atual.travada),
-            sujos: abas.filter(sujo).map(a => a.caminho),
+            sujos: abas.filter(sujo).map(a => a.caminho), bom: !!(atual && atual.bom),
+            ...(window.infoExtraEditor ? window.infoExtraEditor() : {}),
         });
     } catch (e) { /* página principal fechando */ }
 }
@@ -170,6 +172,7 @@ function mostraAviso(texto, botoes = []) {
 async function salvaAba(aba) {
     if (aba.travada) return recado('O Claude está editando este arquivo. Espere ele terminar para salvar.');
     try {
+        if (window.antesDeSalvar) await window.antesDeSalvar(aba);
         const r = await pede('/api/editor/salvar', { method: 'POST', body: JSON.stringify({ cwd: CWD, caminho: aba.caminho, conteudo: aba.modelo.getValue(), codificacao: aba.codificacao, bom: aba.bom, eol: aba.eol === 'misto' ? 'crlf' : aba.eol, mtimeLido: aba.mtime }) });
         aba.mtime = r.mtime;
         aba.salvoVersao = aba.modelo.getAlternativeVersionId();
@@ -183,8 +186,8 @@ async function salvaAba(aba) {
     }
 }
 function salvaAtual() { if (atual) salvaAba(atual); }
-async function recarrega(aba) {
-    const d = await pede('/api/editor/arquivo?' + q({ cwd: CWD, caminho: aba.caminho }));
+async function recarrega(aba, codificacao) {
+    const d = await pede('/api/editor/arquivo?' + q(codificacao ? { cwd: CWD, caminho: aba.caminho, codificacao } : { cwd: CWD, caminho: aba.caminho }));
     aba.modelo.setValue(d.conteudo);
     Object.assign(aba, { codificacao: d.codificacao, eol: d.eol, bom: d.bom, mtime: d.mtime, salvoVersao: aba.modelo.getAlternativeVersionId() });
     if (aba === atual) ativa(aba);
@@ -421,11 +424,48 @@ canal.addEventListener('message', (ev) => {
     if (m.tipo === 'abrir' && m.cwd === CWD) { window.painelDesktop?.mostrar?.(); window.focus(); if (m.arquivo) abreArquivo(m.arquivo, m.linha); }
 });
 
+// ---------- Diff do Git (antes × depois, como no VS Code) ----------
+let diffEditor = null, diffModelos = [], diffLado = true;
+function fechaDiff() {
+    if (!$('editorDiff') || $('editorDiff').hidden) return;
+    $('editorDiff').hidden = true; $('editor').hidden = !atual;
+    if (diffEditor) diffEditor.setModel(null);
+    diffModelos.forEach(m => m.dispose()); diffModelos = [];
+    if (!atual) $('vazio').hidden = false;
+    avisaPagina();
+}
+async function mostraDiff(rel, modo, hash) {
+    await monacoPronto;
+    // O arquivo que a página principal acabou de mandar abrir termina antes, senão ele fecharia o diff
+    await new Promise(r => setTimeout(r, 150));
+    while (aberturasPendentes) await new Promise(r => setTimeout(r, 40));
+    let d;
+    try { d = await pede('/api/git/versoes?' + q({ cwd: CWD, arquivo: rel, modo: modo || 'alterado', hash: hash || '' })); } catch (e) { recado(e.message); return false; }
+    const lingua = linguagemDe(d.rel);
+    const rotulo = { alterado: 'alterações no disco', staged: 'preparado', commit: 'commit ' + String(hash || '').slice(0, 8) }[modo || 'alterado'];
+    if (!diffEditor) {
+        diffEditor = monaco.editor.createDiffEditor($('diffCorpo'), { automaticLayout: true, renderSideBySide: diffLado, originalEditable: false, readOnly: true, scrollBeyondLastLine: false, fontSize: EMBUTIDO ? 14 : 13, fontFamily: EMBUTIDO ? 'Consolas, "Cascadia Mono", "Courier New", monospace' : 'Cascadia Mono, Consolas, monospace', renderOverviewRuler: true });
+        $('diffFecha').addEventListener('click', fechaDiff);
+        $('diffLado').addEventListener('click', () => { diffLado = !diffLado; diffEditor.updateOptions({ renderSideBySide: diffLado }); $('diffLado').textContent = diffLado ? 'Linhas juntas' : 'Lado a lado'; });
+    }
+    diffEditor.setModel(null);
+    diffModelos.forEach(m => m.dispose());
+    diffModelos = [monaco.editor.createModel(d.antes, lingua), monaco.editor.createModel(d.depois, lingua)];
+    $('vazio').hidden = true; $('editor').hidden = true; $('editorDiff').hidden = false;
+    diffEditor.setModel({ original: diffModelos[0], modified: diffModelos[1] });
+    $('diffTitulo').textContent = d.rel + ' — antes × depois (' + rotulo + ')' + (d.antesExiste ? '' : ' · arquivo novo') + (d.depoisExiste ? '' : ' · arquivo removido');
+    $('stCaminho').textContent = d.rel + ' (diff)';
+    if (diffEditor.getModifiedEditor) diffEditor.getModifiedEditor().revealLine(1);
+    return true;
+}
+window.abreDiffEditor = mostraDiff;
+
 // Para a visualização de Markdown (editor-md.js)
 window.abaAtualEditor = () => atual;
 window.editorMonaco = () => editor;
 // A página principal pode chamar antes do Monaco carregar: espera
-window.abreArquivoEditor = async (rel, linha, focar = true) => { await monacoPronto; return abreArquivo(rel, linha, focar); };
+let aberturasPendentes = 0;
+window.abreArquivoEditor = async (rel, linha, focar = true) => { await monacoPronto; aberturasPendentes++; try { return await abreArquivo(rel, linha, focar); } finally { aberturasPendentes--; } };
 
 // ---------- Início ----------
 (async () => {

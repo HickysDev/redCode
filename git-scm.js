@@ -130,6 +130,31 @@ async function diff(cwd, arquivo, staged, inteiro) {
     return texto(saida);
 }
 
+// Os dois lados do diff lado a lado do editor: texto antes e depois, decodificado como o editor abre o arquivo.
+// modo: 'alterado' (índice × disco), 'staged' (HEAD × índice) ou 'commit' (pai × commit)
+async function versoes(cwd, arquivo, modo, hash) {
+    const raiz = await raizDo(cwd);
+    if (!raiz) throw erro(400, 'Não é um repositório git.');
+    const rel = caminhoSeguro(raiz, arquivo).split(path.sep).join('/');
+    const { utf8Valido, decodifica1252 } = require('./editor-arquivos');
+    const decodifica = (buf) => (utf8Valido(buf) ? buf.toString('utf8') : decodifica1252(buf));
+    const doGit = async (ref) => { try { const b = await git(['show', ref + ':' + rel], raiz, { buffer: true }); return b.length > 3 * 1024 * 1024 ? null : decodifica(b); } catch (e) { return null; } };
+    let antes, depois;
+    if (modo === 'commit') {
+        if (!/^[0-9a-f]{7,40}$/i.test(String(hash))) throw erro(400, 'Hash inválido.');
+        antes = await doGit(hash + '^'); depois = await doGit(hash);
+    } else if (modo === 'staged') {
+        antes = await doGit('HEAD'); depois = await doGit('');
+    } else {
+        antes = await doGit('');
+        if (antes === null) antes = await doGit('HEAD');
+        const abs = path.join(raiz, rel);
+        depois = fs.existsSync(abs) && fs.statSync(abs).isFile() && fs.statSync(abs).size <= 3 * 1024 * 1024 ? decodifica(fs.readFileSync(abs)) : null;
+    }
+    if (antes === null && depois === null) throw erro(404, 'Não deu para ler este arquivo (binário, grande ou inexistente).');
+    return { rel, antes: antes === null ? '' : antes, depois: depois === null ? '' : depois, antesExiste: antes !== null, depoisExiste: depois !== null };
+}
+
 // ---------- Grafo ----------
 async function log(cwd, n) {
     const raiz = await raizDo(cwd);
@@ -329,4 +354,4 @@ async function paraLixeira(caminhos) {
     if (sobrou.length) throw erro(500, 'Não consegui mandar para a Lixeira: ' + sobrou.map(c => path.basename(c)).join(', '));
 }
 
-module.exports = { contextoGit, avatar, estado, diff, log, commit, branches, acao, aSubir, hooksComEfeito };
+module.exports = { contextoGit, avatar, estado, diff, versoes, log, commit, branches, acao, aSubir, hooksComEfeito };
