@@ -866,6 +866,37 @@ function arquivoDaSessao(projeto, id) {
 function envDeConversa(projeto, id) { return perfis.envDaConversa(entradaDaConversa(projeto, id)); }
 function assinaturaDe(entrada) { return entrada ? (entrada.claude || '') + '|' + (entrada.git || '') : ''; }
 
+// Conversa parada há mais de DIAS_LISTADOS (aba Arquivadas): título, pasta e modelo lidos só do começo do arquivo,
+// sem processar o transcript inteiro (há centenas de MB e a leitura completa travaria o servidor)
+const cacheLeves = new Map();
+function resumoLeveDaSessao(arquivo, stat) {
+    const antes = cacheLeves.get(arquivo);
+    if (antes && antes.mtime === stat.mtimeMs && antes.tamanho === stat.size) return antes.resumo;
+    const resumo = { titulo: '', primeiro: '', cwd: '', modelo: '', inicio: '' };
+    let fd;
+    try {
+        fd = fs.openSync(arquivo, 'r');
+        const buffer = Buffer.alloc(Math.min(stat.size, 256 * 1024));
+        const lidos = fs.readSync(fd, buffer, 0, buffer.length, 0);
+        for (const linha of buffer.subarray(0, lidos).toString('utf8').split('\n')) {
+            if (!linha.startsWith('{')) continue;
+            let r;
+            try { r = JSON.parse(linha); } catch (e) { continue; }
+            if (r.type === 'ai-title' && r.aiTitle) resumo.titulo = r.aiTitle;
+            if (r.cwd && !resumo.cwd) resumo.cwd = r.cwd;
+            if (r.timestamp && !resumo.inicio) resumo.inicio = r.timestamp;
+            if (r.type === 'assistant' && r.message && r.message.model && !resumo.modelo) resumo.modelo = r.message.model;
+            if (r.type === 'user' && !resumo.primeiro && r.message && !r.isMeta) {
+                const c = r.message.content;
+                const texto = typeof c === 'string' ? c : Array.isArray(c) ? (c.find(p => p && p.type === 'text') || {}).text : '';
+                if (texto && !/^<(command|local-command|system)/.test(texto)) resumo.primeiro = String(texto).replace(/\s+/g, ' ').trim();
+            }
+        }
+    } catch (e) { /* arquivo sumiu ou em uso: fica sem título */ }
+    finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (e) { /* já fechado */ } }
+    cacheLeves.set(arquivo, { mtime: stat.mtimeMs, tamanho: stat.size, resumo });
+    return resumo;
+}
 function listaSessoes(opcoes = {}) {
     registraVivas();
     const limite = Date.now() - DIAS_LISTADOS * 24 * 3600 * 1000;
@@ -893,7 +924,23 @@ function listaSessoes(opcoes = {}) {
             }
             const arquivo = path.join(caminhoPasta, nome);
             const stat = fs.statSync(arquivo);
-            if (stat.mtimeMs < limite) continue;
+            if (stat.mtimeMs < limite) {
+                // Antigas só para a aba Arquivadas (opcoes.antigas): item leve, sem ler o transcript inteiro
+                if (!opcoes.antigas || remotoLista) continue;
+                const leve = resumoLeveDaSessao(arquivo, stat);
+                if (/^\/mcp$/i.test(leve.primeiro)) continue;
+                // Sessões internas (gancho que refina o pedido, pastas temporárias do app Claude) não são conversas suas
+                if (/[\\/]AppData[\\/]Local[\\/]Temp([\\/]|$)|scratch-workspaces/i.test(leve.cwd || pasta)) continue;
+                const id = nome.replace('.jsonl', '');
+                sessoes.push({
+                    projeto: pasta, nomeProjeto: nomeProjeto(pasta), id, chat: pasta.toLowerCase() === PASTA_CHAT,
+                    titulo: leve.titulo || (leve.primeiro && corta(leve.primeiro, 80)) || '(sem título)', modelo: leve.modelo, atualizado: stat.mtimeMs,
+                    contexto: 0, compactacoes: 0, inicio: leve.inicio, cwd: leve.cwd, custo: 0, custoHoje: 0,
+                    ativa: false, esperando: false, agentesRodando: 0, agentesTipos: [], pergunta: false, fimTurno: null, acompanhando: [], tarefasAndamento: 0, acaoAtual: null,
+                    porConversa: porConversaLista[chaveConversa(pasta, id)] || null, contaOutra: contaLista, antiga: true,
+                });
+                continue;
+            }
             const estado = leIncremental(arquivo, estadoVazio, processaRegistro);
             // Agentes em segundo plano só importam em sessões mexidas na última hora
             if (Date.now() - stat.mtimeMs < 3600 * 1000) leSubagentes(path.join(caminhoPasta, nome.replace('.jsonl', '')), estado);
@@ -2333,6 +2380,14 @@ function sessaoDoCorpo(corpo) {
 // Trocar a conta do Claude de uma conversa parada: copia o transcript (e a pasta da sessão e o file-history) para a
 // pasta da outra conta, confere, e guarda os originais em <conta antiga>/redcode-movidas (fora de projects/).
 // Devolve { status, erro }: 200 = feito. contaOriginal: a conta de onde a conversa saiu por falta de limite (para voltar depois)
+// Guarda em redcode-movidas sem colidir com o que ficou de uma troca anterior (a conversa pode ir e voltar entre contas;
+// no Windows, renomear para uma pasta que já existe falha e a pasta antiga ficava em projects/, travando a volta)
+function guardaMovida(origem, pastaGuardado, nome) {
+    fs.mkdirSync(pastaGuardado, { recursive: true });
+    let destino = path.join(pastaGuardado, nome);
+    if (fs.existsSync(destino)) { const ext = path.extname(nome); destino = path.join(pastaGuardado, path.basename(nome, ext) + '-' + Date.now() + ext); }
+    fs.renameSync(origem, destino);
+}
 async function moveContaDaConversa(projeto, sessao, nova, git, contaOriginal) {
     if (!projeto || !/^[0-9a-f-]{36}$/i.test(sessao) || /[\\/]|\.\./.test(projeto)) return { status: 400, erro: 'sessão inválida' };
     if (!perfis.ID.test(nova) || !perfis.existeConta(nova)) return { status: 400, erro: 'Conta do Claude inválida.' };
@@ -2370,8 +2425,13 @@ async function moveContaDaConversa(projeto, sessao, nova, git, contaOriginal) {
         if (resolveMin(origem.raiz) !== resolveMin(raizNova)) {
             const pastaOrigem = path.join(origem.raiz, projeto), pastaDestino = path.join(raizNova, projeto);
             const destinoJsonl = path.join(pastaDestino, sessao + '.jsonl'), destinoPasta = path.join(pastaDestino, sessao);
-            if (fs.existsSync(destinoJsonl) || fs.existsSync(destinoPasta)) return { status: 409, erro: 'A outra conta já tem uma cópia desta conversa. Nada foi mudado.' };
             const configOrigem = path.dirname(origem.raiz), configDestino = path.dirname(raizNova);
+            if (fs.existsSync(destinoJsonl)) return { status: 409, erro: 'A outra conta já tem uma cópia desta conversa. Nada foi mudado.' };
+            // Só a pasta da sessão (subagentes) sem o transcript: sobra de uma troca antiga; vai para redcode-movidas da outra conta
+            if (fs.existsSync(destinoPasta)) {
+                try { guardaMovida(destinoPasta, path.join(configDestino, 'redcode-movidas', projeto), sessao); }
+                catch (e) { return { status: 409, erro: 'A outra conta tem uma pasta antiga desta conversa que está em uso. Feche o VS Code nela e tente de novo. Nada foi mudado.' }; }
+            }
             const historicoOrigem = path.join(configOrigem, 'file-history', sessao), historicoDestino = path.join(configDestino, 'file-history', sessao);
             const copiados = [];
             try {
@@ -2388,13 +2448,12 @@ async function moveContaDaConversa(projeto, sessao, nova, git, contaOriginal) {
             // (o transcript primeiro: se ele não sair, apaga as cópias e nada muda)
             const guardado = path.join(configOrigem, 'redcode-movidas', projeto);
             try {
-                fs.mkdirSync(guardado, { recursive: true });
-                fs.renameSync(origem.arquivo, path.join(guardado, sessao + '.jsonl'));
+                guardaMovida(origem.arquivo, guardado, sessao + '.jsonl');
             } catch (e) {
                 for (const c of copiados) { try { fs.rmSync(c, { recursive: true, force: true }); } catch (e2) { /* fica para limpar à mão */ } }
                 return { status: 409, erro: 'O arquivo da conversa está em uso (VS Code ou outro programa aberto nela?). Feche e tente de novo. Nada foi mudado.' };
             }
-            try { if (fs.existsSync(path.join(pastaOrigem, sessao))) fs.renameSync(path.join(pastaOrigem, sessao), path.join(guardado, sessao)); } catch (e) { /* a pasta da sessão já foi copiada; a antiga fica */ }
+            try { if (fs.existsSync(path.join(pastaOrigem, sessao))) guardaMovida(path.join(pastaOrigem, sessao), guardado, sessao); } catch (e) { /* a pasta da sessão já foi copiada; a antiga fica e é guardada na próxima troca para cá */ }
         }
         dados.porConversa[k] = entrada;
         gravaDados(dados);
@@ -3425,7 +3484,7 @@ const servidor = http.createServer(async (req, res) => {
             if (!requisicaoConfiavel(req)) return responde(res, 403, { erro: 'pedido recusado: origem não é o painel' });
             return responde(res, 200, await plugins.estado());
         }
-        if (url.pathname === '/api/sessoes') return responde(res, 200, listaSessoes());
+        if (url.pathname === '/api/sessoes') return responde(res, 200, listaSessoes({ antigas: url.searchParams.get('antigas') === '1' }));
         if (url.pathname === '/api/tasks') {
             const tasks = listaTasks();
             if (url.searchParams.get('desde') === tasks.hash) { res.writeHead(304); return res.end(); }

@@ -1749,10 +1749,11 @@ html[data-movimento="reduzido"] .pets-lista .pet-mini .pet-corpo { animation: no
 .resumo-status .agente b { color: var(--agente); }
 /* Linha do título em grade fixa: ícone | título | "N partes" | estrela.
    Os botões ✎ e ⌫ aparecem por cima, no canto, sem empurrar nada (nada se mexe no hover). */
-.linha-titulo { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 20px; column-gap: 7px; align-items: start; }
+.linha-titulo { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto 20px; column-gap: 7px; align-items: start; }
 .linha-titulo .titulo-item { grid-column: 2; }
 .linha-titulo .partes { grid-column: 3; }
-.linha-titulo .acoes-item { grid-column: 4; position: relative; width: 20px; height: 20px; }
+.linha-titulo .status-item { grid-column: 1; }
+.linha-titulo .acoes-item { grid-column: 5; position: relative; width: 20px; height: 20px; }
 .acoes-item .estrela { position: absolute; inset: 0; }
 .acoes-item button { box-sizing: border-box; padding: 0; line-height: 0; place-items: center; }
 .acoes-item button svg { display: block; }
@@ -2515,6 +2516,8 @@ body.com-player .uso-plano:not(.minimizado) { bottom: calc(116px + var(--altura-
 .limite-esforco select option { background: var(--folha); color: var(--tinta); }
 .esforco-limitado { color: var(--atencao); }
 .selo-conta.selo-icones { padding: 0; border: 0; background: none; margin-left: 6px; }
+/* O selo fica fora do título (que é cortado em 2 linhas): com nome longo ele não some */
+.linha-titulo > .selo-conta { grid-column: 4; align-self: start; margin-top: 2px; white-space: nowrap; }
 .selo-item { display: inline-flex; align-items: center; margin-right: 4px; cursor: help; }
 .selo-icone { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .selo-claude { color: var(--voce); }
@@ -3415,7 +3418,7 @@ body.chat-vazio .chat-inicio { justify-content: flex-start; padding-top: 12vh; }
             <button data-aba="hoje" aria-pressed="false" title="Com atividade desde a meia-noite">Hoje</button>
             <button data-aba="semana" aria-pressed="false" title="Com atividade desde segunda-feira">Semana</button>
             <button data-aba="mes" aria-pressed="false" title="Com atividade desde o dia 1">Mês</button>
-            <button data-aba="arquivadas" class="aba-arquivo" aria-pressed="false" title="Só as conversas arquivadas (dos últimos 7 dias)" aria-label="Só as arquivadas"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="3.5" rx="1"/><path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6M6.5 8.5h3"/></svg></button>
+            <button data-aba="arquivadas" class="aba-arquivo" aria-pressed="false" title="As arquivadas e as que saíram da lista por ficarem paradas há mais de 7 dias" aria-label="Só as arquivadas"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="3.5" rx="1"/><path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6M6.5 8.5h3"/></svg></button>
         </div>
         <div class="aviso-versao" id="avisoVersao" role="status" hidden></div>
         <div class="resumo-status" id="resumoStatus" aria-live="polite"></div>
@@ -6158,7 +6161,7 @@ function itemSessao(s, { numeroParte = 1, total = 1, filho = false, raiz = '', a
     return `<div class="sessao ${filho ? 'parte' : ''} estado-${situacao.classe}" role="button" tabindex="0" draggable="true" data-chave="${esc(chave)}" aria-current="${!iniciando && sessaoAtual === chave}">
         <span class="linha-titulo">
             <i class="status-item ${situacao.classe}" title="${esc(situacao.selo || situacao.texto)}">${situacao.icone}</i>
-            <span class="titulo-item" data-renomear="${esc(chave)}" title="Duplo clique para renomear">${ehContinuacao(s) ? `<span class="marca-continua" title="Continuação de outra conversa">${ICONES.continua}</span>` : ''}${esc(nomeExibido(s, numeroParte))}${seloConta(s)}</span>
+            <span class="titulo-item" data-renomear="${esc(chave)}" title="Duplo clique para renomear">${ehContinuacao(s) ? `<span class="marca-continua" title="Continuação de outra conversa">${ICONES.continua}</span>` : ''}${esc(nomeExibido(s, numeroParte))}</span>${seloConta(s)}
             <span class="acoes-item">
                 <button data-mais-sessao="${esc(chave)}" data-arquivada="${arquivada ? 1 : 0}" title="Mais opções" aria-label="Mais opções" aria-haspopup="menu">${ICONES.mais}</button>
                 <button class="estrela ${favorita ? 'marcada' : ''}" data-favoritar="${esc(chave)}" aria-pressed="${favorita}" title="${favorita ? 'Tirar das favoritas' : 'Marcar como favorita'}">${ICONES.estrela}</button>
@@ -6330,7 +6333,8 @@ let ultimoHtmlLista = '';
 async function carregaSessoes() {
     if (editandoNome || arrastandoConversa) return;
     const [sessoes, dados] = await Promise.all([
-        fetch('/api/sessoes').then(r => r.json()),
+        // Aba Arquivadas: inclui as paradas há mais de 7 dias (o servidor só as manda quando pedidas)
+        fetch('/api/sessoes' + (abaSessoes === 'arquivadas' ? '?antigas=1' : '')).then(r => r.json()),
         fetch('/api/dados').then(r => r.json()).catch(() => dadosPainel),
     ]);
     todasSessoes = sessoes;
@@ -6358,7 +6362,7 @@ async function carregaSessoes() {
     const visivel = (s) => doModo(s) && casa(s) && (!desde || s.atualizado >= desde);
     // Aba Arquivo: só as arquivadas, por projeto (sem Fixadas, grupos e a seção Arquivo do fim)
     const soArquivadas = abaSessoes === 'arquivadas';
-    let base = sessoes.filter(s => visivel(s) && (soArquivadas ? arquivada(s) : !arquivada(s)));
+    let base = sessoes.filter(s => visivel(s) && (soArquivadas ? arquivada(s) || s.antiga : !arquivada(s) && !s.antiga));
     if (abaSessoes === 'ativas') base = base.filter(s => s.ativa || s.pergunta || (s.esperando && Date.now() - s.atualizado < 30 * 60 * 1000));
 
     const cadeias = montaCadeias(base).sort((a, b) => b.atualizado - a.atualizado);
@@ -6385,12 +6389,15 @@ async function carregaSessoes() {
     // Demais conversas por projeto; o projeto com atividade mais recente vem primeiro
     const porProjeto = new Map();
     for (const c of pega(() => true)) {
-        const { id, nome } = modoApp === 'chat' ? { id: 'd:' + faixaData(c.atualizado), nome: faixaData(c.atualizado) } : lateralNova ? { id: 'recentes', nome: 'Recentes' } : grupoDoProjeto(c.membros[c.membros.length - 1]);
+        const ultimo = c.membros[c.membros.length - 1];
+        // Aba Arquivadas: as que você (ou o "Arquivar sozinho") arquivou e, separadas, as que saíram da lista por ficarem paradas
+        const { id, nome } = soArquivadas && ultimo.antiga && !arquivada(ultimo) ? { id: 'antigas', nome: 'Paradas há mais de 7 dias' } : modoApp === 'chat' ? { id: 'd:' + faixaData(c.atualizado), nome: faixaData(c.atualizado) } : lateralNova ? { id: soArquivadas ? 'arquivadas' : 'recentes', nome: soArquivadas ? 'Arquivadas' : 'Recentes' } : grupoDoProjeto(ultimo);
         if (!porProjeto.has(id)) porProjeto.set(id, { titulo: nome, cadeias: [] });
         porProjeto.get(id).cadeias.push(c);
     }
     if (secoes.length && porProjeto.size && (!lateralNova || modoApp === 'chat')) secoes.push({ divisor: modoApp === 'chat' ? 'Conversas' : 'Projetos', cadeias: [] });
-    for (const [id, { titulo, cadeias: lista }] of porProjeto) secoes.push({ id: 'p:' + id, titulo, cadeias: lista });
+    // Aba Arquivadas: as arquivadas primeiro, as paradas há mais de 7 dias por último
+    for (const [id, { titulo, cadeias: lista }] of [...porProjeto].sort((x, y) => (x[0] === 'antigas') - (y[0] === 'antigas'))) secoes.push({ id: 'p:' + id, titulo, cadeias: lista });
     const arquivo = soArquivadas || abaSessoes === 'ativas' || !(verSecao.arquivo || filtro) ? [] : montaCadeias(sessoes.filter(s => visivel(s) && arquivada(s))).sort((a, b) => b.atualizado - a.atualizado);
     if (arquivo.length) secoes.push({ id: 'arquivo', titulo: 'Arquivo', classe: 'arquivo', cadeias: arquivo });
 
@@ -6413,7 +6420,7 @@ async function carregaSessoes() {
         if (modoApp !== 'chat' && !lateralNova && !sec.id.startsWith('p:')) { html += sublistaPorProjeto(sec.cadeias); continue; }
         for (const c of sec.cadeias) html += blocoCadeia(c);
     }
-    const vazios = { ativas: 'Nenhuma conversa ativa agora.', hoje: 'Nenhuma conversa hoje.', semana: 'Nenhuma conversa nesta semana.', mes: 'Nenhuma conversa neste mês.', arquivadas: 'Nada arquivado nos últimos 7 dias.', todas: 'Nenhuma conversa encontrada.' };
+    const vazios = { ativas: 'Nenhuma conversa ativa agora.', hoje: 'Nenhuma conversa hoje.', semana: 'Nenhuma conversa nesta semana.', mes: 'Nenhuma conversa neste mês.', arquivadas: 'Nenhuma conversa arquivada ou parada há mais de 7 dias.', todas: 'Nenhuma conversa encontrada.' };
     const lista = document.getElementById('listaSessoes');
     const htmlLista = html + (secoes.some(s => s.cadeias.length) ? '' : `<div class="vazio" style="padding:20px 18px">${vazios[abaSessoes]}</div>`);
     // Nada mudou e ninguém mexeu na lista por fora (renomeando, arrastando): não reescreve o DOM
