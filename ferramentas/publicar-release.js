@@ -30,10 +30,19 @@ const ZIP = path.join(RAIZ, 'dist', 'RedCode-portatil-win64.zip');
     console.log('release', release.html_url);
 
     // O app procura o asset por /portatil.*\.zip$/ (desktop/atualizacao.js): não trocar o nome
+    // Sobe pelo curl: o fetch do Node falha com arquivos de centenas de MB. O token vai num arquivo de cabeçalho
+    // temporário (não na linha de comando) que é apagado logo depois
     const url = release.upload_url.replace(/\{.*$/, '') + '?name=' + path.basename(ZIP);
-    r = await fetch(url, { method: 'POST', headers: { ...H, 'Content-Type': 'application/zip', 'Content-Length': String(fs.statSync(ZIP).size) }, body: fs.readFileSync(ZIP), duplex: 'half' });
-    const asset = await r.json();
-    if (!r.ok) throw new Error(`O upload do zip falhou (${r.status}): ${asset.message}`);
+    const cabecalho = path.join(require('os').tmpdir(), 'redcode-release-' + process.pid + '.txt');
+    const respostaArq = cabecalho.replace(/\.txt$/, '.json');
+    fs.writeFileSync(cabecalho, `Authorization: Bearer ${token}\nAccept: application/vnd.github+json\nContent-Type: application/zip\nUser-Agent: redcode-release\n`);
+    let codigo;
+    try {
+        codigo = require('child_process').spawnSync('curl', ['-sS', '-H', '@' + cabecalho, '--data-binary', '@' + ZIP, '-o', respostaArq, '-w', '%{http_code}', url], { encoding: 'utf8' }).stdout;
+    } finally { fs.rmSync(cabecalho, { force: true }); }
+    const asset = fs.existsSync(respostaArq) ? JSON.parse(fs.readFileSync(respostaArq, 'utf8')) : {};
+    fs.rmSync(respostaArq, { force: true });
+    if (!/^2/.test(String(codigo))) throw new Error(`O upload do zip falhou (${codigo}): ${asset.message || 'sem resposta'}`);
     console.log(`zip enviado: ${Math.round(asset.size / 1048576)} MB`);
 
     // Confere como o app vê: a versão anterior tem de achar esta

@@ -2293,6 +2293,7 @@ body:has(#janelaTasks:not([hidden])) .uso-plano { z-index: 66; }
 /* Outras contas: anel grande com o nome embaixo, até 3 por linha */
 .uso-mini { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1 0 28%; max-width: 33.33%; min-width: 0; padding: 0; font-size: 10.5px; line-height: 1.25; color: var(--grafite); text-align: center; }
 .uso-mini:hover { color: var(--tinta); }
+.uso-mini.emuso > span:last-child { color: var(--voce); font-weight: 600; }
 .uso-mini-anel { position: relative; width: 36px; height: 36px; }
 .uso-mini-anel svg { width: 36px; height: 36px; transform: rotate(-90deg); }
 .uso-mini-anel svg circle { fill: none; stroke-width: 4; }
@@ -4601,6 +4602,7 @@ function desenhaUso() {
     if (!u) return;
     if (!JANELA_SECUNDARIA) avisaLimite(u);
     el.classList.toggle('minimizado', usoMinimizado);
+    reservaEspacoUso();
     document.body.style.setProperty('--uso-extras', String(usoMinimizado ? Math.ceil(usoOutrasContas.length / 3) : 0));
     if (!usoMinimizado) el.style.maxWidth = '';
     if (usoMinimizado) {
@@ -4613,11 +4615,23 @@ function desenhaUso() {
         const nomeEmUso = nomeContaEmUso();
         // A conta padrão em uso não ganha pílula própria: só as outras contas aparecem
         const mostraEmUso = nomeEmUso && nomeEmUso !== 'Conta padrão';
+        const outrasMini = outrasContasUsoMini();
+        document.body.style.setProperty('--uso-extras', String(outrasMini.length ? Math.ceil((outrasMini.length + (nomeEmUso ? 1 : 0)) / 3) : 0));
+        if (outrasMini.length && nomeEmUso) {
+            const curtoNome = nomeEmUso.replace(/^Claude\s+/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || nomeEmUso;
+            const miniEmUso = `<button class="uso-mini emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc(nomeEmUso + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%').join(' · '))}">
+                <span class="uso-mini-anel">${anelUso(maior)}</span><b>${esc(curtoNome)}</b><span>em uso</span></button>`;
+            el.innerHTML = extrasUso(true, miniEmUso);
+            el.hidden = false;
+            el.classList.remove('sem-emuso');
+            ajustaPilulaUso();
+            return;
+        }
         el.innerHTML = !mostraEmUso ? '' : `<button class="uso-pilula uso-anel emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc(nomeEmUso + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%, ' + quandoReinicia(l.reinicia)).join(' · '))} · clique para ver os limites" aria-label="Mostrar os limites de uso do plano">
             ${anelUso(maior)}<span class="uso-anel-corpo"><b class="uso-anel-nome">${esc(nomeEmUso)}</b><small class="uso-texto" data-completo="em uso" data-curto="em uso">em uso</small></span></button>`;
-        el.hidden = !mostraEmUso && !usoOutrasContas.length;
+        el.hidden = !mostraEmUso && !outrasMini.length;
         el.classList.toggle('sem-emuso', !mostraEmUso);
-        if (usoOutrasContas.length) el.insertAdjacentHTML('beforeend', extrasUso(true));
+        if (outrasMini.length) el.insertAdjacentHTML('beforeend', extrasUso(true));
         ajustaPilulaUso();
         return;
     }
@@ -4670,11 +4684,19 @@ async function carregaUsoOutrasContas() {
     const nomeAgora = nomeContaEmUso();
     if (mudou || nomeAgora !== nomeContaUsoDesenhado) { nomeContaUsoDesenhado = nomeAgora; desenhaUso(); }
 }
-function extrasUso(minimizado) {
+// Outras contas para o painel minimizado: sem a Conta padrão (é o login de sempre, já mostrado como a conta em uso)
+// e sem repetir números iguais aos da conta em uso ou de outra já listada
+function outrasContasUsoMini() {
+    const vistas = new Set(ultimoUsoLido ? [assinaturaUso(ultimoUsoLido)] : []);
+    return usoOutrasContas.filter(c => c.id !== 'padrao' && !vistas.has(assinaturaUso(c.uso)) && vistas.add(assinaturaUso(c.uso)));
+}
+function extrasUso(minimizado, emUso = '') {
     if (!usoOutrasContas.length) return '';
     const classe = (p) => (p >= 90 ? 'critico' : p >= 70 ? 'alto' : '');
     if (minimizado) {
-        return '<div class="uso-extras">' + usoOutrasContas.map(c => {
+        const outras = outrasContasUsoMini();
+        if (!outras.length) return '';
+        return '<div class="uso-extras">' + emUso + outras.map(c => {
             const semanal = c.uso.limites.find(l => /todos/.test(l.nome)) || c.uso.limites[0];
             const sessao = c.uso.limites.find(l => l.grupo === 'session');
             const maior = Math.max(...c.uso.limites.map(l => l.percentual));
@@ -9172,7 +9194,17 @@ function bolinhaPerfil(p, tam = 18) {
     return `<span class="perfil-bolinha" style="--cor-perfil:${corPerfil(p && p.cor)};width:${tam}px;height:${tam}px;font-size:${Math.round(tam * .42)}px">${esc(iniciaisPerfil(p && p.nome))}</span>`;
 }
 // A pílula de uso minimizada divide o rodapé com o seletor de perfil: cabe no que sobra ou mostra só o maior limite
+// O espaço guardado embaixo do player acompanha a altura real do painel minimizado (pílula com anel ou linha de contas)
+function reservaEspacoUso() {
+    const el = document.getElementById('usoPlano'), rodape = document.querySelector('.rodape-pilulas');
+    if (!rodape) return;
+    requestAnimationFrame(() => {
+        const visivel = el && !el.hidden && el.classList.contains('minimizado') && el.offsetHeight > 0;
+        rodape.style.height = visivel ? (el.offsetHeight + 19) + 'px' : '';
+    });
+}
 function ajustaPilulaUso() {
+    reservaEspacoUso();
     const el = document.getElementById('usoPlano'), chip = document.getElementById('chipPerfil');
     if (!el || !el.classList.contains('minimizado') || el.hidden) return;
     const txt = el.querySelector('.uso-texto');

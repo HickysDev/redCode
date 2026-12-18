@@ -3,6 +3,13 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '2.0.1', data: '2026-12-18', itens: [
+            'Painel de uso minimizado sem repetir a conta: a Conta padrão (o login de sempre) não aparece de novo ao lado da conta em uso',
+            'Painel de uso minimizado alinhado: com outra conta para mostrar, a conta em uso entra na mesma linha e no mesmo formato, com "em uso" em destaque',
+            'Painel de uso não encosta mais no player: o espaço embaixo do player acompanha a altura do painel',
+        ],
+    },
+    {
         versao: '2.0.0', data: '2026-12-08',
         capa: { titulo: 'Red Code', destaque: '2.0', resumo: 'Configurações redesenhadas, uma Nova conversa que aceita prints e sugere a pasta certa, e carregamentos com a cara de cada tela. Prefere o jeito antigo? Ligue o visual Clássico.' },
         cartoes: [
