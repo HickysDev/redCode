@@ -3061,6 +3061,9 @@ html[data-tema-efetivo="claro"] .pet-corpo::before, html[data-tema-efetivo="clar
 .sis-boletim.com-novidade { border-color: #f0b264; }
 .sis-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 .sis-acoes .nota { flex: 1; min-width: 200px; margin: 0; }
+.sis-acoes [data-sis-atualizar] { height: 30px; padding: 0 14px; border: 1px solid var(--voce); border-radius: 8px; background: var(--voce); color: #fff; font-weight: 600; }
+.sis-acoes [data-sis-atualizar]:disabled { opacity: .75; cursor: progress; }
+.sis-acoes [data-sis-atualizar][hidden] { display: none; }
 .dev-banner { display: flex; align-items: center; gap: 14px; margin: 8px 0 16px; padding: 14px 16px; border: 1px solid var(--linha); border-left: 4px solid var(--ok); border-radius: 10px; background: var(--folha); }
 .dev-banner.atencao { border-left-color: #f0b264; }
 .dev-banner b { display: block; font-size: 14.5px; }
@@ -4040,7 +4043,17 @@ setInterval(verificaVersao, 15000);
 /* ---------- Versão nova: cartão no rodapé (só no app desktop) ---------- */
 const cartaoAtualizacao = document.getElementById('cartaoAtualizacao');
 const ICONE_ATUALIZA = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>';
+// Botão do boletim (Configurações › Sistema): acompanha o mesmo estado do cartão acima do player
+function pintaBotaoSistema(e) {
+    const botao = document.getElementById('sisAtualizar');
+    if (!botao || !e) return;
+    if (e.fase === 'baixando') { botao.hidden = false; botao.disabled = true; botao.textContent = `Baixando… ${Math.round((e.progresso || 0) * 100)}%`; botao.dataset.acao = ''; }
+    else if (e.fase === 'pronta') { botao.hidden = false; botao.disabled = false; botao.textContent = 'Reiniciar para usar'; botao.dataset.acao = 'reiniciar'; }
+    else if (e.fase === 'erro') { botao.hidden = false; botao.disabled = false; botao.textContent = 'Tentar de novo'; botao.dataset.acao = ''; }
+    else if (e.fase === 'disponivel' && e.modo === 'git') { botao.hidden = false; botao.disabled = false; botao.textContent = 'Reiniciar para puxar'; botao.dataset.acao = 'reiniciar'; }
+}
 function desenhaAtualizacao(e) {
+    pintaBotaoSistema(e);
     if (!e || e.fase === 'nada') { cartaoAtualizacao.hidden = true; return; }
     const mb = e.tamanho ? Math.round(e.tamanho / 1048576) + ' MB' : '';
     let titulo, sub, botao = '', acao = '', prog = '';
@@ -8469,6 +8482,7 @@ function modoPadrao() {
 function defineVisualCodigo(v) {
     if (!VISUAIS_CODIGO[v]) return;
     visualCodigo = v;
+    if (v === 'conversa') ev.forcaEditor = false;
     try { localStorage.setItem('painelVisualCodigo', visualCodigo); } catch (e) { /* sem armazenamento */ }
     clearTimeout(ev.timerSaida); ev.timerSaida = null;
     if (!querEditor().quer) ligaEditor(false);
@@ -8844,7 +8858,7 @@ const SECOES_CONFIG = {
         const temAtualizacao = !!(window.painelDesktop && window.painelDesktop.atualizacao);
         return '<h3 class="config-titulo">Sistema</h3>'
             + `<div class="sis-boletim" data-busca="versao atual github git atualizar atualizacoes release nova novidades changelog o que mudou"><div class="sis-numero"><small>Instalada</small><span id="sisInstalada">${temAtualizacao ? '…' : '—'}</span></div><div class="sis-seta" aria-hidden="true">→</div><div class="sis-numero"><small>No GitHub (main) <span class="versoes-nova" id="sisNova" hidden>nova</span></small><span id="sisGithub">${temAtualizacao ? '…' : '—'}</span></div></div>`
-            + `<div class="sis-acoes" data-busca="atualizar atualizacoes novidades versao"><span class="nota">${temAtualizacao ? 'O Red Code já confere sozinho ao abrir e de tempos em tempos. Se tiver versão nova, aparece o cartão para atualizar acima do player.' : 'Versão e atualizações só no app do Red Code.'}</span><button class="mini" data-config-acao="novidades">Ver novidades</button><button class="mini principal" data-config-acao="atualizacoes" ${temAtualizacao ? '' : 'disabled'}>Buscar atualizações</button></div>`
+            + `<div class="sis-acoes" data-busca="atualizar atualizacoes novidades versao"><span class="nota">${temAtualizacao ? 'O Red Code já confere sozinho ao abrir e de tempos em tempos. Se tiver versão nova, aparece o cartão para atualizar acima do player.' : 'Versão e atualizações só no app do Red Code.'}</span><button class="mini principal" id="sisAtualizar" data-sis-atualizar hidden>Atualizar</button><button class="mini" data-config-acao="novidades">Ver novidades</button><button class="mini" data-config-acao="atualizacoes" ${temAtualizacao ? '' : 'disabled'}>Buscar atualizações</button></div>`
             + linhaConfig('Avisos no Windows', 'Avisa quando uma conversa termina ou faz uma pergunta. É o mesmo sino do topo da lista.', chaveConfig('avisos', notificar), 'notificacoes sino')
             + linhaConfig('Iniciar com o Windows', temInicio ? 'Abre o Red Code escondido na bandeja ao entrar no Windows.' : 'Só no app do Red Code (depois de fechar e abrir o app com esta versão).', chaveConfig('inicio', inicio, !temInicio), 'bandeja');
     },
@@ -8998,6 +9012,22 @@ janelaConfig.addEventListener('click', async (evt) => {
     if (acao && acao.dataset.configAcao === 'reiniciar') {
         try { await api('/api/reiniciar', {}); recado('Reinício agendado: acontece quando nada estiver trabalhando'); } catch (e) { recado('Não consegui agendar: ' + e.message); }
     }
+});
+janelaConfig.addEventListener('click', async (evt) => {
+    const botao = evt.target.closest('[data-sis-atualizar]');
+    if (!botao || !window.painelDesktop || !window.painelDesktop.atualizacao) return;
+    const at = window.painelDesktop.atualizacao;
+    botao.disabled = true;
+    try {
+        if (botao.dataset.acao === 'reiniciar') return desenhaAtualizacao(await at.acao('reiniciar'));
+        botao.textContent = 'Preparando…';
+        const e = await at.acao('verificar');
+        desenhaAtualizacao(e);
+        if (e.resultado === 'erro') { recado('Não deu para buscar a versão nova: ' + (e.erro || 'sem resposta do GitHub')); botao.disabled = false; botao.textContent = 'Tentar de novo'; return; }
+        if (e.fase === 'disponivel') desenhaAtualizacao(await at.acao(e.modo === 'git' ? 'reiniciar' : 'baixar'));
+        else if (e.fase === 'pronta') desenhaAtualizacao(await at.acao('reiniciar'));
+        else if (e.resultado === 'ultima') { recado('Já está na última versão'); botao.hidden = true; }
+    } catch (e) { recado('Não deu para atualizar: ' + e.message); botao.disabled = false; botao.textContent = 'Tentar de novo'; }
 });
 // Atalhos: espera a próxima combinação (com Ctrl/Alt ou F1-F12); Esc cancela. Recusa a repetida e as de edição de texto
 function comecaGravarAtalho(botao) {
@@ -9504,6 +9534,9 @@ async function preencheVersoes() {
         git.textContent = r.github || 'sem resposta'; git.title = r.github ? '' : (r.erro || '');
         document.getElementById('sisNova').hidden = !r.maisNova;
         document.querySelector('.sis-boletim').classList.toggle('com-novidade', !!r.maisNova);
+        const botao = document.getElementById('sisAtualizar');
+        if (botao) { botao.hidden = !r.maisNova; botao.textContent = 'Atualizar para ' + r.github; botao.disabled = false; botao.dataset.acao = ''; }
+        window.painelDesktop.atualizacao.estado().then(pintaBotaoSistema).catch(() => { /* app antigo */ });
         return;
     }
     const github = r.github ? `<b>${esc(r.github)}</b>` : `<span title="${esc(r.erro || '')}">não deu para conferir</span>`;
@@ -12222,6 +12255,8 @@ function querEditor() {
     if (!trabalhando) ev.editouNoTrabalho = false;
     // Fechado pela pessoa: fica fechado (chat em tela cheia) até ela abrir um arquivo de novo, mesmo que o Claude edite mais
     if (ev.fechadoEm === sessaoAtual) return { pode: true, quer: false };
+    // Visual "Conversa": o editor só aparece para arquivo que você abriu (Explorar, link na conversa), não pelas edições do Claude
+    if (visualCodigo === 'conversa') return { pode: true, quer: doUsuarioNaPasta().length > 0 };
     // Com arquivo aberto pela pessoa (Explorar), o editor não some sozinho quando o Claude para
     return { pode: true, quer: visualCodigo === 'editor-sempre' || doUsuarioNaPasta().length > 0 || (trabalhando && !!ev.editouNoTrabalho) };
 }
@@ -12434,7 +12469,7 @@ elEv('explorador').addEventListener('click', (evt) => {
 function abreNoEditorVivo(arquivo, linha) {
     const cwd = pastaDaConversa(), arq = String(arquivo || '').split('/').join(String.fromCharCode(92));
     ev.forcaEditor = true;
-    if (!cwd || !querEditor().pode || !dentroDaPastaEv(cwd, arq)) return false;
+    if (!cwd || !querEditor().pode || !dentroDaPastaEv(cwd, arq)) { ev.forcaEditor = false; return false; }
     const arqEv = ev.ordem.find(x => mesmoArquivo(x, arq)) || arq, chave = cwd.toLowerCase();
     ev.fechadoEm = null;
     if (!abertosPeloUsuario.has(chave)) abertosPeloUsuario.set(chave, new Set());

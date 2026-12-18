@@ -3,6 +3,13 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '2.0.2', data: '2026-12-18', itens: [
+            'Botão de atualizar na aba Sistema: com versão nova, "Atualizar para …" aparece no próprio boletim, mostra o download e vira "Reiniciar para usar" quando a versão está pronta',
+            'Visual "Conversa" respeitado: a visão de alterações no código não abre mais sozinha quando o Claude edita, só para arquivo que você abrir',
+            'Correção: para quem tem o Git instalado dentro da pasta do usuário, a leitura do uso das outras contas deixava cópias temporárias de marketplaces de plugin (temp_git_*) acumulando no disco. Ela agora roda numa pasta própria do Red Code, e as sobras antigas são apagadas sozinhas',
+        ],
+    },
+    {
         versao: '2.0.1', data: '2026-12-18', itens: [
             'Painel de uso minimizado sem repetir a conta: a Conta padrão (o login de sempre) não aparece de novo ao lado da conta em uso',
             'Painel de uso minimizado alinhado: com outra conta para mostrar, a conta em uso entra na mesma linha e no mesmo formato, com "em uso" em destaque',

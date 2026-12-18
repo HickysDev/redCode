@@ -1782,6 +1782,30 @@ function arquivaParadas() {
     return novas;
 }
 setTimeout(() => { try { arquivaParadas(); } catch (e) { console.log('arquivar paradas: ' + e.message); } }, 60 * 1000);
+// Sobras da atualização de marketplaces de plugin (temp_git_*): o Claude Code baixa o repositório numa pasta temporária
+// e, se a troca falha, ela fica para trás. Apaga as com mais de 10 min em todas as contas (30 s depois de subir e a cada hora)
+function limpaSobrasGit() {
+    const contas = ['padrao', ...perfis.le().contasClaude.map(c => c.id)];
+    let apagadas = 0;
+    for (const id of contas) {
+        const raiz = path.join(path.dirname(perfis.raizDaConta(id)), 'plugins');
+        const varre = (dir, nivel) => {
+            let itens = [];
+            try { itens = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+            for (const d of itens) {
+                if (!d.isDirectory()) continue;
+                const caminho = path.join(dir, d.name);
+                if (/^temp_git_/.test(d.name)) {
+                    try { if (Date.now() - fs.statSync(caminho).mtimeMs > 10 * 60 * 1000) { fs.rmSync(caminho, { recursive: true, force: true }); apagadas++; } } catch (e) { /* em uso: fica para a próxima */ }
+                } else if (nivel < 2) varre(caminho, nivel + 1);
+            }
+        };
+        varre(raiz, 0);
+    }
+    if (apagadas) console.log(`sobras de atualização de plugin apagadas: ${apagadas}`);
+}
+setTimeout(() => { try { limpaSobrasGit(); } catch (e) { console.log('limpar sobras de plugin: ' + e.message); } }, 30 * 1000);
+setInterval(() => { try { limpaSobrasGit(); } catch (e) { console.log('limpar sobras de plugin: ' + e.message); } }, 60 * 60 * 1000);
 setInterval(() => { try { arquivaParadas(); } catch (e) { console.log('arquivar paradas: ' + e.message); } }, 60 * 60 * 1000);
 const CORES_GRUPO = ['voce', 'atencao', 'ok', 'agente', 'modelo', 'erro'];
 const ICONES_GRUPO = ['', '📁', '⭐', '🔥', '🐛', '🚀', '💡', '🧪', '📊', '💰', '🛠️', '📦', '🧾', '🎯', '🔒', '📝'];

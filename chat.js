@@ -24,6 +24,11 @@ const MINUTOS_OCIOSA = 20;
 // Conversas "Chat" (sem ferramentas de código) rodam nesta pasta neutra, sempre a mesma: o resume do SDK
 // depende do cwd. Calculada do APPDATA, e não da pasta de dados do painel, que muda entre desktop e navegador.
 const CHAT_DIR = path.join(process.env.APPDATA || os.homedir(), 'Red Code', 'chat');
+// Pasta vazia para as sessões que só leem o uso do plano e a lista de modelos. Na pasta do usuário, o Claude Code
+// recusa o git instalado "só para o usuário" (dentro dela) e a atualização dos marketplaces deixava uma cópia
+// temp_git_*.clone para trás a cada leitura
+const PASTA_SONDA = path.join(process.env.APPDATA || os.homedir(), 'Red Code', 'sonda');
+function pastaSonda() { try { fs.mkdirSync(PASTA_SONDA, { recursive: true }); return PASTA_SONDA; } catch (e) { return path.parse(os.homedir()).root; } }
 const ehChat = (cwd) => !!cwd && path.resolve(cwd).toLowerCase() === path.resolve(CHAT_DIR).toLowerCase();
 const INSTRUCAO_CHAT = 'Você é o Claude, em uma conversa comum dentro do app Red Code. Esta conversa não tem acesso a arquivos, terminal, internet nem ferramentas: responda só com o que você sabe e com o que o usuário escrever ou colar. Se algo exigir mexer em arquivos ou rodar comandos, diga que isso é feito numa conversa do modo Código. Responda no idioma do usuário.';
 
@@ -566,7 +571,7 @@ async function usoDoPlano(env) {
     if (!q) {
         const { query } = await carregaSdk();
         fila = criaFila();
-        q = query({ prompt: fila, options: { cwd: require('os').homedir(), settingSources: [], ...(env ? { env } : {}) } });
+        q = query({ prompt: fila, options: { cwd: pastaSonda(), settingSources: [], ...(env ? { env } : {}) } });
     }
     try {
         const u = await Promise.race([
@@ -600,7 +605,7 @@ async function modelosDisponiveis() {
     if (!q) {
         const { query } = await carregaSdk();
         fila = criaFila();
-        q = query({ prompt: fila, options: { cwd: require('os').homedir(), settingSources: [] } });
+        q = query({ prompt: fila, options: { cwd: pastaSonda(), settingSources: [] } });
     }
     try {
         return await Promise.race([
