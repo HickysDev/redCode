@@ -4632,7 +4632,7 @@ function desenhaUso() {
         document.body.style.setProperty('--uso-extras', String(outrasMini.length ? Math.ceil((outrasMini.length + (nomeEmUso ? 1 : 0)) / 3) : 0));
         if (outrasMini.length && nomeEmUso) {
             const curtoNome = nomeEmUso.replace(/^Claude\s+/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || nomeEmUso;
-            const miniEmUso = `<button class="uso-mini emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc(nomeEmUso + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%').join(' · '))}">
+            const miniEmUso = `<button class="uso-mini emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc((nomeEmUso || 'Conta padrão') + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%').join(' · '))}">
                 <span class="uso-mini-anel">${anelUso(maior)}</span><b>${esc(curtoNome)}</b><span>em uso</span></button>`;
             el.innerHTML = extrasUso(true, miniEmUso);
             el.hidden = false;
@@ -4640,9 +4640,10 @@ function desenhaUso() {
             ajustaPilulaUso();
             return;
         }
-        el.innerHTML = !mostraEmUso ? '' : `<button class="uso-pilula uso-anel emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc(nomeEmUso + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%, ' + quandoReinicia(l.reinicia)).join(' · '))} · clique para ver os limites" aria-label="Mostrar os limites de uso do plano">
-            ${anelUso(maior)}<span class="uso-anel-corpo"><b class="uso-anel-nome">${esc(nomeEmUso)}</b><small class="uso-texto" data-completo="em uso" data-curto="em uso">em uso</small></span></button>`;
-        el.hidden = !mostraEmUso && !outrasMini.length;
+        const mostraPilula = mostraEmUso || !outrasMini.length;
+        el.innerHTML = !mostraPilula ? '' : `<button class="uso-pilula uso-anel emuso ${maior >= 90 ? 'critico' : maior >= 70 ? 'alto' : ''}" data-uso-expandir title="${esc((nomeEmUso || 'Conta padrão') + ' (em uso): ' + u.limites.map(l => l.nome + ' ' + l.percentual + '%, ' + quandoReinicia(l.reinicia)).join(' · '))} · clique para ver os limites" aria-label="Mostrar os limites de uso do plano">
+            ${anelUso(maior)}<span class="uso-anel-corpo"><b class="uso-anel-nome">${esc(nomeEmUso || 'Conta padrão')}</b><small class="uso-texto" data-completo="em uso" data-curto="em uso">em uso</small></span></button>`;
+        el.hidden = !mostraPilula && !outrasMini.length;
         el.classList.toggle('sem-emuso', !mostraEmUso);
         if (outrasMini.length) el.insertAdjacentHTML('beforeend', extrasUso(true));
         ajustaPilulaUso();

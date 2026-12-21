@@ -3,6 +3,12 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '2.0.3', data: '2026-12-21', itens: [
+            'Painel de uso sempre visível: com a Conta padrão e nenhuma outra conta conectada, o painel minimizado ficava vazio e sumia da lateral. Agora a pílula "Conta padrão" aparece e, ao clicar, mostra os limites do plano',
+            'Correção: o erro "Cannot read properties of undefined (reading padrao)" ao abrir o app sem contas configuradas não acontece mais',
+        ],
+    },
+    {
         versao: '2.0.2', data: '2026-12-18', itens: [
             'Botão de atualizar na aba Sistema: com versão nova, "Atualizar para …" aparece no próprio boletim, mostra o download e vira "Reiniciar para usar" quando a versão está pronta',
             'Visual "Conversa" respeitado: a visão de alterações no código não abre mais sozinha quando o Claude edita, só para arquivo que você abrir',

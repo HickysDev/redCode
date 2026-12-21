@@ -36,7 +36,7 @@ const GIT_EXE = exe('git') || 'git';
 function erroPerfil(msg, status = 400) { const e = new Error(msg); e.status = status; return e; }
 
 // ---------- perfis.json ----------
-function vazio() { return { ativo: 'padrao', perfis: [], contasClaude: [], identidadesGit: [] }; }
+function vazio() { return { ativo: 'padrao', perfis: [], contasClaude: [], identidadesGit: [], padraoClaude: 'padrao', padraoGit: 'padrao', reservas: {} }; }
 function le() {
     let d;
     try { d = JSON.parse(fs.readFileSync(ARQ_PERFIS, 'utf8')); } catch (e) {
