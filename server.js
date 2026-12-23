@@ -3470,6 +3470,14 @@ const servidor = http.createServer(async (req, res) => {
             res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff' });
             return res.end(fs.readFileSync(alvo));
         }
+        // Formatador do editor (Prettier e sql-formatter rodam na página): pacotes copiados em vendor/prettier
+        if (url.pathname.startsWith('/vendor/prettier/')) {
+            const nome = url.pathname.slice('/vendor/prettier/'.length);
+            const alvo = path.join(__dirname, 'vendor', 'prettier', nome);
+            if (!/^[a-z-]+\.js$/.test(nome) || !fs.existsSync(alvo)) return responde(res, 404, { erro: 'não encontrado' });
+            res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+            return res.end(fs.readFileSync(alvo));
+        }
         if (VENDOR[url.pathname]) {
             const [rel, tipo] = VENDOR[url.pathname];
             res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff' });
@@ -3622,6 +3630,8 @@ const servidor = http.createServer(async (req, res) => {
                 return responde(res, 200, { tipo, itens: credenciaisConversas.procura(tipo, raizes, (id) => titulos.get(id)) });
             } catch (e) { return responde(res, 400, { erro: e.message }); }
         }
+        // Espaço em disco é do servidor em Rust (3.0); pelo servidor Node a tela explica em vez de dar erro
+        if (url.pathname === '/api/disco') return responde(res, 501, { erro: 'O Espaço em disco é da versão 3.0 instalada (Rust). Rodando pelo código com o servidor Node, ele não aparece.' });
         if (url.pathname === '/api/novidades' && req.method === 'GET') {
             if (!requisicaoConfiavel(req)) return responde(res, 403, { erro: 'pedido recusado: origem não é o painel' });
             let versoes = [], versaoApp = '';

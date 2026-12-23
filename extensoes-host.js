@@ -3,6 +3,22 @@
 // No Red Code.exe o fork roda o próprio exe como Node (ELECTRON_RUN_AS_NODE): apaga a variável já, senão
 // qualquer app Electron que a extensão abrir (ou os filhos dela) viraria Node também (mesmo motivo do segredos.js)
 delete process.env.ELECTRON_RUN_AS_NODE;
+// Red Code em Rust: sem canal IPC do fork. As mensagens vão por JSON em linhas: as do servidor chegam no stdin e as
+// daqui saem no stdout com uma marca na frente (o resto do stdout continua sendo log da extensão)
+if (process.env.REDCODE_IPC_STDIO === '1') {
+    delete process.env.REDCODE_IPC_STDIO;
+    const MARCA = '\u0001RC\u0001';
+    process.connected = true;
+    process.send = (m) => { process.stdout.write(MARCA + JSON.stringify(m) + '\n'); return true; };
+    let resto = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (pedaco) => {
+        const linhas = (resto + pedaco).split('\n');
+        resto = linhas.pop();
+        for (const l of linhas) { if (!l.trim()) continue; try { process.emit('message', JSON.parse(l)); } catch (e) { /* linha quebrada */ } }
+    });
+    process.stdin.on('end', () => { process.connected = false; process.emit('disconnect'); });
+}
 const path = require('path');
 const Module = require('module');
 const { criaApi } = require('./extensoes-vscode');

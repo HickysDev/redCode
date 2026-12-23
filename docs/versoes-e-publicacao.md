@@ -38,9 +38,11 @@ module.exports = [
 
 ## Como o app se atualiza
 
-- **Exe**: ao abrir e de 6 em 6 h, `desktop/atualizacao.js` consulta a última release; achando
-  versão maior com um asset `/portatil.*\.zip$/`, mostra o cartão acima do player. Baixa, extrai e
-  troca a pasta do programa ao fechar. Os dados em `%APPDATA%\Red Code` não são tocados.
+- **Exe**: 8 s depois de abrir e de 6 em 6 h, a casca (`rust/app/src/atualizacao.rs`; na 2.0.x era
+  `desktop/atualizacao.js`) consulta a última release; achando versão maior com um asset
+  `/portatil.*\.zip$/`, mostra o cartão acima do player. Baixa e, ao reiniciar, troca o próprio exe
+  (o antigo vira `Red Code.old.exe`, apagado na abertura seguinte). Os dados em `%APPDATA%\Red Code`
+  não são tocados. Da 2.0.x para a 3.0 a migração está em [migracao-rust.md](migracao-rust.md).
 - **Configurações › Sistema › Buscar atualizações** confere na hora (e traz de volta uma versão
   dispensada).
 - **Pelo código (clone)**: ao abrir, `git fetch` + `pull --ff-only` se a pasta estiver limpa. O
@@ -49,6 +51,15 @@ module.exports = [
 
 ## Empacotar
 
-`empacotar.js` copia o Electron de `node_modules`, os arquivos `.js/.html/.svg/.ps1` da raiz, a pasta
-`desktop/`, a `extensao/` e só as dependências de produção. Arquivo novo na raiz com essas extensões
-entra sozinho; pasta nova precisa ser acrescentada no `empacotar.js`. `ferramentas/` não vai no exe.
+Desde a 3.0.0 o exe é o Red Code em Rust (pasta `rust/`, Tauri + WebView2; ver
+[migracao-rust.md](migracao-rust.md)). `empacotar.js` roda `cargo build --release -p red-code` e monta
+`dist/Red Code/Red Code.exe` (~14 MB) e o zip (~10 MB). A página (index.html, editor, Monaco, xterm,
+`vendor/`, `extensao/`) vai **embutida no exe**: arquivo novo da raiz precisa entrar na lista
+`RAIZ_ARQUIVOS` de `rust/servidor/build.rs`. O `claude.exe` não vai no zip (o app reaproveita o da
+instalação anterior ou baixa do npm, uma cópia em `%LOCALAPPDATA%\Red Code\claude`).
+
+- A versão tem de bater em três lugares: `package.json`, `rust/Cargo.toml` e `rust/app/tauri.conf.json`
+  (o `empacotar.js` recusa se não baterem).
+- O zip mantém `Red Code\Red Code.exe`: é o que o atualizador da 2.0.x (Electron) espera.
+- Rodar pelo código continua com Electron + `server.js`; rota nova do servidor Rust que a página usa
+  precisa de uma resposta no `server.js` também (nem que seja explicando que é só da 3.0).

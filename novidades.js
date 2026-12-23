@@ -3,6 +3,25 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '3.0.0', data: '2026-12-23',
+        capa: { titulo: 'Red Code', destaque: '3.0', resumo: 'Reescrito em Rust: um programa de 14 MB no lugar de quase 1 GB, que abre mais rápido e usa menos memória. Suas conversas, contas e preferências vieram junto.' },
+        cartoes: [
+            { tipo: 'melhoria', titulo: 'Bem mais leve', texto: 'Um exe só, com a janela do próprio Windows (WebView2). A pasta do programa caiu de 706 MB para 14 MB.', demo: 'leve' },
+            { tipo: 'novo', titulo: 'Atualizou sem perder nada', texto: 'Conversas, nomes, favoritos, grupos, contas e preferências continuam onde estavam. As sobras da versão antiga saem sozinhas.', demo: 'migrou' },
+            { tipo: 'novo', titulo: 'Espaço em disco', texto: 'Em Configurações › Sistema: quanto cada coisa ocupa, o que sai sozinho e o que só sai à mão. Conversas nunca são apagadas.', demo: 'disco' },
+        ],
+        itens: [
+            'Red Code em Rust: um programa só, bem mais leve. A pasta do programa cai de ~1 GB para um exe de 14 MB, abre mais rápido e usa menos memória (a janela agora é o WebView2, que já vem no Windows)',
+            'Atualização sem perder nada: quem está na 2.0.x recebe a 3.0.0 pelo botão de atualizar de sempre. Conversas, nomes, favoritos, grupos, contas, preferências e configurações continuam onde estavam; as sobras da versão antiga são apagadas sozinhas depois que a nova abre e o Claude Code está pronto',
+            'Claude Code compartilhado: uma cópia só do claude.exe (reaproveitada da versão anterior ou baixada uma vez), em vez de uma por instalação mais as cópias antigas. Se faltar, o Red Code baixa sozinho e explica na conversa',
+            'Espaço em disco em Configurações › Sistema: mostra quanto cada coisa ocupa, o que sai sozinho e o que só sai à mão (anexos, cópias de contas apagadas, espelho de servidores, caches). Conversas nunca são apagadas pelo app',
+            'Limpeza automática segura: fotos dos autores do Git com mais de 30 dias e originais de conversas movidas entre contas (só quando a cópia está na outra conta) saem sozinhos',
+            'Editor: fechar a janela com alteração não salva pergunta antes, também ao sair ou reiniciar o Red Code',
+            'Navegador do Claude: continua com as mesmas ferramentas, agora no WebView2. Os logins feitos nele na versão antiga precisam ser refeitos uma vez',
+            'Formatar documento (PHP, SQL, Markdown e YAML) roda direto no editor, sem passar pelo servidor',
+        ],
+    },
+    {
         versao: '2.0.3', data: '2026-12-21', itens: [
             'Painel de uso sempre visível: com a Conta padrão e nenhuma outra conta conectada, o painel minimizado ficava vazio e sumia da lateral. Agora a pílula "Conta padrão" aparece e, ao clicar, mostra os limites do plano',
             'Correção: o erro "Cannot read properties of undefined (reading padrao)" ao abrir o app sem contas configuradas não acontece mais',

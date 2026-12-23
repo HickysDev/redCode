@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Red Code",
+  "version": "3.0.0",
+  "identifier": "RedCode.App",
+  "app": { "windows": [], "withGlobalTauri": false, "security": { "csp": null } },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

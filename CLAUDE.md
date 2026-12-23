@@ -1,6 +1,7 @@
 # CLAUDE.md — Red Code
 
-App desktop (Electron + servidor Node) que acompanha e conversa com o Claude Code. Repositório
+App desktop que acompanha e conversa com o Claude Code. Desde a 3.0 o exe é em Rust (`rust/`: Tauri +
+WebView2 + servidor axum); rodando pelo código, continua Electron + servidor Node. Repositório
 `HickysDev/redCode`, branch `main`. Este arquivo tem só o que vale em toda tarefa; o detalhe de cada
 assunto está em [docs/](docs/README.md).
 

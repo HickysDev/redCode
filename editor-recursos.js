@@ -126,11 +126,33 @@
     }
 
     // ---------- Formatar documento ----------
-    // Monaco já formata JS, TS, CSS, SCSS, LESS, HTML e JSON. O resto (PHP, SQL, Markdown, YAML) vem do servidor.
+    // Monaco já formata JS, TS, CSS, SCSS, LESS, HTML e JSON. O resto (PHP, SQL, Markdown, YAML) roda aqui na página,
+    // com Prettier (plugin de PHP no modo 5.3: mantém array() e sem sintaxe nova) e sql-formatter, carregados só na 1ª vez
+    const carregados = {};
+    // Os pacotes são UMD: sem esconder o define do Monaco eles virariam módulos AMD em vez de globais
+    const carrega = (arq) => carregados[arq] || (carregados[arq] = new Promise((ok, falha) => {
+        const amd = window.define;
+        window.define = undefined;
+        const s = document.createElement('script');
+        s.src = '/vendor/prettier/' + arq;
+        s.onload = () => { window.define = amd; ok(); };
+        s.onerror = () => { window.define = amd; delete carregados[arq]; falha(new Error('Não consegui carregar o formatador (' + arq + ').')); };
+        document.head.appendChild(s);
+    }));
+    const PARSERS = { php: 'php', md: 'markdown', markdown: 'markdown', yml: 'yaml', yaml: 'yaml' };
     async function formataNoServidor(modelo, texto) {
         const o = modelo.getOptions();
-        const r = await pede('/api/editor/formatar', { method: 'POST', body: JSON.stringify({ cwd: CWD, nome: modelo.uri.path, texto, tabWidth: o.tabSize, useTabs: !o.insertSpaces }) });
-        return r.texto;
+        const tabWidth = Math.min(8, Math.max(1, Number(o.tabSize) || 4)), useTabs = !o.insertSpaces;
+        const ext = (modelo.uri.path.match(/\.([^./]+)$/) || [, ''])[1].toLowerCase();
+        if (texto.length > 2e6) throw new Error('Arquivo grande demais para formatar.');
+        if (ext === 'sql') { await carrega('sql-formatter.js'); return window.sqlFormatter.format(texto, { language: 'mysql', tabWidth, useTabs, keywordCase: 'upper' }); }
+        const parser = PARSERS[ext];
+        if (!parser) throw new Error('Não há formatador para arquivos .' + (ext || 'sem extensão') + '.');
+        await carrega('prettier.js');
+        await carrega(parser + '.js');
+        const opcoes = { parser, tabWidth, useTabs, singleQuote: true, printWidth: 120, endOfLine: 'lf', plugins: [window.prettierPlugins[parser]] };
+        if (parser === 'php') opcoes.phpVersion = '5.3';
+        try { return await window.prettier.format(texto, opcoes); } catch (e) { throw new Error('Não consegui formatar: ' + String(e.message).split(/\r?\n/)[0]); }
     }
     const COM_FORMATADOR_DO_SERVIDOR = ['php', 'sql', 'markdown', 'yaml'];
     for (const lang of COM_FORMATADOR_DO_SERVIDOR) {

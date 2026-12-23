@@ -2057,6 +2057,28 @@ details[open]::details-content { block-size: auto; }
 .nov-seg span.on { background: var(--realce); color: var(--tinta); font-weight: 600; }
 .nov-msg .nov-pulsa { margin-left: auto; color: var(--ok); animation: novPulsa 1.4s infinite; }
 @keyframes novPulsa { 50% { opacity: .35; } }
+/* Demos da 3.0: o peso do programa, o que veio na atualização e o Espaço em disco */
+.nov-peso { display: grid; grid-template-columns: 26px 1fr 52px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--grafite); }
+.nov-peso + .nov-peso { margin-top: 10px; }
+.nov-peso i { position: relative; height: 8px; border-radius: 99px; background: var(--linha); overflow: hidden; }
+.nov-peso i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--nov-w); min-width: 5px; border-radius: inherit; background: var(--modelo); animation: novBarra 1.2s var(--nov-e, 0s) both cubic-bezier(.2, .8, .2, 1); }
+.nov-peso.nova i::after { background: var(--voce); }
+.nov-peso b { text-align: right; font-weight: 600; }
+.nov-peso.nova b { color: var(--tinta); }
+@keyframes novBarra { from { width: 0; min-width: 0; } }
+.nov-chip.nova { border-color: rgba(232, 72, 61, .5); }
+.nov-veio { display: grid; gap: 6px; margin-top: 10px; font-size: 12px; }
+.nov-veio span { display: flex; align-items: center; gap: 7px; animation: novEntra .35s both cubic-bezier(.2, .8, .2, 1); }
+.nov-veio span::before { content: ""; flex: none; width: 5px; height: 9px; margin: 0 3px 2px 2px; border: solid var(--ok); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.nov-veio span:nth-child(2) { animation-delay: .25s; }
+.nov-veio span:nth-child(3) { animation-delay: .5s; }
+@keyframes novEntra { from { opacity: 0; transform: translateX(-6px); } }
+.nov-uso { display: grid; grid-template-columns: 1fr auto 62px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--grafite); }
+.nov-uso + .nov-uso { margin-top: 8px; }
+.nov-uso span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nov-uso b { color: var(--tinta); font-weight: 600; }
+.nov-uso i { font-style: normal; text-align: center; padding: 1px 0; border-radius: 99px; font-size: 10.5px; background: rgba(189, 182, 198, .13); color: var(--modelo); }
+.nov-uso i.auto { background: rgba(111, 207, 151, .13); color: var(--ok); }
 @media (max-width: 520px) { .nov-rica .nov-cartao { grid-template-columns: 1fr; } }
 .ajuda:not([hidden]) > .caixa { animation: surgir .24s var(--entrada); }
 .lupa:not([hidden]) { animation: fundo-entra .2s ease-out; }
@@ -8861,7 +8883,8 @@ const SECOES_CONFIG = {
             + `<div class="sis-boletim" data-busca="versao atual github git atualizar atualizacoes release nova novidades changelog o que mudou"><div class="sis-numero"><small>Instalada</small><span id="sisInstalada">${temAtualizacao ? '…' : '—'}</span></div><div class="sis-seta" aria-hidden="true">→</div><div class="sis-numero"><small>No GitHub (main) <span class="versoes-nova" id="sisNova" hidden>nova</span></small><span id="sisGithub">${temAtualizacao ? '…' : '—'}</span></div></div>`
             + `<div class="sis-acoes" data-busca="atualizar atualizacoes novidades versao"><span class="nota">${temAtualizacao ? 'O Red Code já confere sozinho ao abrir e de tempos em tempos. Se tiver versão nova, aparece o cartão para atualizar acima do player.' : 'Versão e atualizações só no app do Red Code.'}</span><button class="mini principal" id="sisAtualizar" data-sis-atualizar hidden>Atualizar</button><button class="mini" data-config-acao="novidades">Ver novidades</button><button class="mini" data-config-acao="atualizacoes" ${temAtualizacao ? '' : 'disabled'}>Buscar atualizações</button></div>`
             + linhaConfig('Avisos no Windows', 'Avisa quando uma conversa termina ou faz uma pergunta. É o mesmo sino do topo da lista.', chaveConfig('avisos', notificar), 'notificacoes sino')
-            + linhaConfig('Iniciar com o Windows', temInicio ? 'Abre o Red Code escondido na bandeja ao entrar no Windows.' : 'Só no app do Red Code (depois de fechar e abrir o app com esta versão).', chaveConfig('inicio', inicio, !temInicio), 'bandeja');
+            + linhaConfig('Iniciar com o Windows', temInicio ? 'Abre o Red Code escondido na bandeja ao entrar no Windows.' : 'Só no app do Red Code (depois de fechar e abrir o app com esta versão).', chaveConfig('inicio', inicio, !temInicio), 'bandeja')
+            + '<h3 class="sub-config" data-busca="espaco em disco armazenamento gb limpar cache anexos backups">Espaço em disco</h3><div id="sisDisco" data-busca="espaco em disco armazenamento gb limpar cache anexos backups"><p class="nota">Calculando…</p></div>';
     },
     async dev() {
         const v = await getPainel('/api/versao');
@@ -9523,6 +9546,30 @@ document.getElementById('corpoConfig').addEventListener('click', async (ev) => {
 });
 
 // Configurações › Sistema: "Esta: 1.0.15 · GitHub: 1.0.16" (a do GitHub chega depois, sem segurar a aba)
+// Espaço em disco (Configurações › Sistema): o que o app guarda, o que sai sozinho e o que só sai à mão
+const bytesLegiveis = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
+async function preencheDisco() {
+    const el = document.getElementById('sisDisco');
+    if (!el) return;
+    let r;
+    try { r = await getPainel('/api/disco'); } catch (e) { if (el.isConnected) el.innerHTML = `<p class="nota">Não deu para calcular: ${esc(e.message)}</p>`; return; }
+    if (!el.isConnected) return;
+    const botao = (x) => x.apagar ? `<button class="mini ${x.confirmar ? 'perigo' : ''}" data-disco-apagar="${esc(x.id)}" data-confirmar="${esc(x.confirmar || '')}" data-nome="${esc(x.nome)}">${esc(x.apagar)}</button>` : '';
+    el.innerHTML = `<p class="nota">Total: <b>${bytesLegiveis(r.total)}</b>. Conversas (transcripts) nunca são apagadas pelo app.</p>`
+        + r.itens.filter(x => x.bytes > 0 || (x.itens && x.itens.length)).map(x => `<div class="item-config" title="${esc(x.caminho || '')}"><span class="nome-config">${esc(x.nome)} · <b>${bytesLegiveis(x.bytes)}</b><small>${esc(x.detalhe || '')}</small></span>${botao(x)}</div>`
+            + (x.itens && x.itens.length ? `<details class="disco-itens"><summary>${x.itens.length} ${x.itens.length === 1 ? 'pasta' : 'pastas'}</summary>${x.itens.map(i => `<div class="item-config"><span class="nome-config">${esc(i.nome)} · ${bytesLegiveis(i.bytes)}${i.conversas ? '<small>Tem conversas</small>' : ''}</span>${botao(i)}</div>`).join('')}</details>` : '')).join('');
+}
+document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-disco-apagar]');
+    if (!b) return;
+    if (b.dataset.confirmar && !(await confirmaNaPagina(b.dataset.nome, `<p>${esc(b.dataset.confirmar)}</p>`, 'Apagar'))) return;
+    b.disabled = true;
+    try {
+        const r = await api('/api/disco', { id: b.dataset.discoApagar });
+        recado(r.agendado ? 'Fica limpo na próxima vez que o Red Code abrir' : 'Liberados ' + bytesLegiveis(r.liberado || 0));
+    } catch (e) { recado(e.message); }
+    preencheDisco();
+});
 async function preencheVersoes() {
     const el = document.getElementById('versoesApp') || document.getElementById('sisInstalada');
     if (!el || !(window.painelDesktop && window.painelDesktop.atualizacao)) return;
@@ -9654,7 +9701,8 @@ const SECOES_CLASSICAS = {
                 `<button class="mini" data-config-acao="atualizacoes" ${temAtualizacao ? '' : 'disabled'}>Buscar atualizações</button>`, 'atualizar versao nova release')
             + linhaConfig('Novidades', 'O que entrou na última atualização que você baixou. Aparece sozinho na primeira abertura depois de atualizar.', '<button class="mini" data-config-acao="novidades">Ver novidades</button>', 'changelog novidades versao o que mudou')
             + linhaConfig('Avisos no Windows', 'Avisa quando uma conversa termina ou faz uma pergunta. É o mesmo sino do topo da lista.', chaveConfig('avisos', notificar), 'notificacoes sino')
-            + linhaConfig('Iniciar com o Windows', temInicio ? 'Abre o Red Code escondido na bandeja ao entrar no Windows.' : 'Só no app do Red Code (depois de fechar e abrir o app com esta versão).', chaveConfig('inicio', inicio, !temInicio), 'bandeja');
+            + linhaConfig('Iniciar com o Windows', temInicio ? 'Abre o Red Code escondido na bandeja ao entrar no Windows.' : 'Só no app do Red Code (depois de fechar e abrir o app com esta versão).', chaveConfig('inicio', inicio, !temInicio), 'bandeja')
+            + '<h3 class="sub-config" data-busca="espaco em disco armazenamento gb limpar cache anexos backups">Espaço em disco</h3><div id="sisDisco" data-busca="espaco em disco armazenamento gb limpar cache anexos backups"><p class="nota">Calculando…</p></div>';
     },
     async dev() {
         const v = await getPainel('/api/versao');
@@ -9724,7 +9772,7 @@ async function abreConfigClassica(aba, corpo) {
     if (SECOES_CLASSICAS[aba]) {
         try { corpo.innerHTML = await SECOES_CLASSICAS[aba](); } catch (e) { corpo.innerHTML = `<p class="nota">Não deu para carregar: ${esc(e.message)}</p>`; }
         filtraConfig();
-        if (aba === 'sistema') preencheVersoes();
+        if (aba === 'sistema') { preencheVersoes(); preencheDisco(); }
         return;
     }
     try {
@@ -9831,7 +9879,7 @@ async function abreConfig(aba) {
     if (SECOES_CONFIG[aba]) {
         try { corpo.innerHTML = await SECOES_CONFIG[aba](); } catch (e) { corpo.innerHTML = `<p class="nota">Não deu para carregar: ${esc(e.message)}</p>`; }
         filtraConfig();
-        if (aba === 'sistema') preencheVersoes();
+        if (aba === 'sistema') { preencheVersoes(); preencheDisco(); }
         if (aba === 'geral') atualizaPreviaGeral();
         if (aba === 'skills') desenhaSkillsTela();
         if (aba === 'atalhos') desenhaTecladoAtalhos(null);
@@ -13120,7 +13168,15 @@ const DEMOS_NOVIDADES = {
     reserva: '<div class="nov-demo"><div class="nov-msg"><span class="nov-logo">R</span>Royal 20x <span style="margin-left:auto;color:var(--voce)">100%</span></div>'
         + '<div class="nov-msg"><span class="nov-logo teams">T</span>Claude Teams <span class="nov-pulsa">assumindo…</span></div></div>',
     resposta: '<div class="nov-demo"><div class="nov-msg"><span class="nov-logo teams">T</span><b>Claude Teams</b><span style="color:var(--grafite)">· agora</span></div>'
-        + '<div style="margin:6px 0 0 28px;color:var(--modelo);font-size:12.5px">Pronto, ajustei o painel.</div></div>'
+        + '<div style="margin:6px 0 0 28px;color:var(--modelo);font-size:12.5px">Pronto, ajustei o painel.</div></div>',
+    leve: '<div class="nov-demo"><div class="nov-peso"><span>2.0</span><i style="--nov-w:100%"></i><b>706 MB</b></div>'
+        + '<div class="nov-peso nova"><span>3.0</span><i style="--nov-w:2%;--nov-e:.5s"></i><b>14 MB</b></div>'
+        + '<div class="nov-msg" style="margin-top:12px;color:var(--grafite);font-size:11px">Pasta do programa</div></div>',
+    migrou: '<div class="nov-demo"><div class="nov-msg"><span class="nov-chip">2.0.3</span><span style="color:var(--grafite)">→</span><span class="nov-chip nova"><b>3.0.0</b></span></div>'
+        + '<div class="nov-veio"><span>Conversas e nomes</span><span>Favoritos e grupos</span><span>Contas e preferências</span></div></div>',
+    disco: '<div class="nov-demo"><div class="nov-uso"><span>Contas apagadas</span><b>3,1 GB</b><i>à mão</i></div>'
+        + '<div class="nov-uso"><span>Conversas movidas</span><b>2,7 GB</b><i class="auto">sozinho</i></div>'
+        + '<div class="nov-uso"><span>Cache das conversas</span><b>27 MB</b><i class="auto">sozinho</i></div></div>'
 };
 // Mostra as versões da última atualização baixada: as que vieram depois da versão que estava instalada antes.
 // manual = botão de Configurações (mostra de novo a última atualização); senão, só se a versão ainda não foi vista
