@@ -2079,6 +2079,14 @@ details[open]::details-content { block-size: auto; }
 .nov-uso b { color: var(--tinta); font-weight: 600; }
 .nov-uso i { font-style: normal; text-align: center; padding: 1px 0; border-radius: 99px; font-size: 10.5px; background: rgba(189, 182, 198, .13); color: var(--modelo); }
 .nov-uso i.auto { background: rgba(111, 207, 151, .13); color: var(--ok); }
+/* Demos da 3.0.1: os modelos que chegaram sozinhos e o padrão que sobe junto */
+.nov-modelo { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--linha); border-radius: 8px; font-size: 12px; animation: novEntra .35s var(--nov-e, 0s) both cubic-bezier(.2, .8, .2, 1); }
+.nov-modelo + .nov-modelo { margin-top: 5px; }
+.nov-modelo span { color: var(--grafite); }
+.nov-modelo.nova { border-color: rgba(232, 72, 61, .45); }
+.nov-modelo.nova span { color: var(--tinta); font-weight: 600; }
+.nov-modelo i { margin-left: auto; font-style: normal; padding: 1px 7px; border-radius: 99px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; background: rgba(232, 72, 61, .16); color: #ff8a80; }
+.nov-aviso { margin-top: 10px; padding: 6px 9px; border-radius: 8px; background: var(--folha); border: 1px solid var(--linha); font-size: 11.5px; animation: novEntra .35s .6s both cubic-bezier(.2, .8, .2, 1); }
 @media (max-width: 520px) { .nov-rica .nov-cartao { grid-template-columns: 1fr; } }
 .ajuda:not([hidden]) > .caixa { animation: surgir .24s var(--entrada); }
 .lupa:not([hidden]) { animation: fundo-entra .2s ease-out; }
@@ -4879,10 +4887,11 @@ function sugereModelo(texto) {
     if (!t.trim()) return null;
     const codar = /\b(bug|erro|investig|implement|funcionalidade|fluxo|sql|banco|tabela|permiss|regra de negocio|refator|migr|integra|crie (uma|um) (tela|rotina|api)|analis)/.test(t);
     const pequeno = /\b(texto|label|titulo|cor|estilo|css|alinh|espac|fonte|icone|botao|mensagem de|ortografia|traduz|renome)/.test(t);
-    if (codar) return { id: 'claude-opus-5-5', esforco: 'medium', nome: 'Opus 5.5, esforço médio', motivo: 'codar e investigar' };
-    if (pequeno && t.length < 600) return { id: 'claude-sonnet-5-5', esforco: 'medium', nome: 'Sonnet 5.5', motivo: 'ajuste pequeno e localizado' };
-    if (t.length < 160) return { id: 'claude-haiku-5-5', esforco: 'low', nome: 'Haiku 5.5', motivo: 'dúvida rápida ou texto curto' };
-    return { id: 'claude-opus-5-5', esforco: 'medium', nome: 'Opus 5.5, esforço médio', motivo: 'tarefa maior' };
+    const opus = modeloMaisNovo('opus'), sonnet = modeloMaisNovo('sonnet'), haiku = modeloMaisNovo('haiku');
+    if (codar) return { id: opus, esforco: 'medium', nome: nomeModelo(opus) + ', esforço médio', motivo: 'codar e investigar' };
+    if (pequeno && t.length < 600) return { id: sonnet, esforco: 'medium', nome: nomeModelo(sonnet), motivo: 'ajuste pequeno e localizado' };
+    if (t.length < 160) return { id: haiku, esforco: 'low', nome: nomeModelo(haiku), motivo: 'dúvida rápida ou texto curto' };
+    return { id: opus, esforco: 'medium', nome: nomeModelo(opus) + ', esforço médio', motivo: 'tarefa maior' };
 }
 let esperaSugestaoModelo;
 document.getElementById('novaMensagem').addEventListener('input', () => {
@@ -6328,7 +6337,7 @@ function mostraChatVazio(soRecentes) {
     document.querySelectorAll('.sessao').forEach(e => e.setAttribute('aria-current', 'false'));
     const hora = new Date().getHours();
     const saudacao = (hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite') + (dadosPainel.usuario ? ', ' + dadosPainel.usuario : '');
-    let modelo = lePref('padraoModelo', 'claude-opus-5-5'), esforco = lePref('padraoEsforco', 'medium');
+    let modelo = lePref('padraoModelo', modeloMaisNovo('opus')), esforco = lePref('padraoEsforco', 'medium');
     try { modelo = localStorage.getItem('painelChatModelo') || modelo; esforco = localStorage.getItem('painelChatEsforco') || esforco; } catch (e) { /* sem armazenamento */ }
     document.getElementById('principal').innerHTML = `<div class="chat-inicio">
         <h1 class="saudacao"><svg class="logo-saudacao" width="34" height="34" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><g stroke="currentColor" stroke-width="0.22" stroke-linecap="round"><line x1="0" y1="0" x2="0.990" y2="0.139"/><line x1="0" y1="0" x2="0.595" y2="0.535"/><line x1="0" y1="0" x2="0.227" y2="0.912"/><line x1="0" y1="0" x2="-0.103" y2="0.733"/><line x1="0" y1="0" x2="-0.602" y2="0.669"/><line x1="0" y1="0" x2="-0.796" y2="0.198"/><line x1="0" y1="0" x2="-0.990" y2="-0.139"/><line x1="0" y1="0" x2="-0.572" y2="-0.515"/><line x1="0" y1="0" x2="-0.223" y2="-0.893"/><line x1="0" y1="0" x2="0.100" y2="-0.713"/><line x1="0" y1="0" x2="0.589" y2="-0.654"/><line x1="0" y1="0" x2="0.815" y2="-0.203"/></g><circle r="0.15" fill="currentColor"/></svg><span>${esc(saudacao)}</span></h1>
@@ -8807,7 +8816,7 @@ const SECOES_CONFIG = {
         const modos = MODOS_UI.filter(m => m.id !== 'bypassPermissions');
         const pastas = Array.isArray(dados.pastasExtras) ? dados.pastasExtras : [];
         const navegadorAtual = dados.navegador || 'padrao';
-        return codigoE(modelos, esforcos, modos, lePref('padraoModelo', 'claude-opus-5-5'), lePref('padraoEsforco', 'medium'), modoPadrao())
+        return codigoE(modelos, esforcos, modos, lePref('padraoModelo', modeloMaisNovo('opus')), lePref('padraoEsforco', 'medium'), modoPadrao())
             + linhaConfig('Mostrar o código formatado', 'Como o Alt+Shift+F do VS Code (só visualização: o arquivo não muda).', chaveConfig('formatado', ev.formatado))
             + linhaConfig('Quebra de linha no editor', 'Atalho: ' + textoAtalho(teclaDe('quebra')) + ' (troca em Atalhos).', chaveConfig('quebra', quebraLinha))
             + '<h3 class="config-titulo">Economia de tokens</h3>'
@@ -9625,7 +9634,7 @@ const SECOES_CLASSICAS = {
         const pastas = Array.isArray(dados.pastasExtras) ? dados.pastasExtras : [];
         const navegadorAtual = dados.navegador || 'padrao';
         return '<h3 class="config-titulo">Conversa nova</h3>'
-            + linhaConfig('Modelo padrão', 'Já vem escolhido ao começar uma conversa. No Chat, vale até você escolher outro.', opcoesConfig('padraoModelo', modelos, lePref('padraoModelo', 'claude-opus-5-5')))
+            + linhaConfig('Modelo padrão', 'Já vem escolhido ao começar uma conversa. No Chat, vale até você escolher outro.', opcoesConfig('padraoModelo', modelos, lePref('padraoModelo', modeloMaisNovo('opus'))))
             + linhaConfig('Esforço padrão', '', opcoesConfig('padraoEsforco', esforcos, lePref('padraoEsforco', 'medium')))
             + linhaConfig('Modo de permissão padrão', 'Vale para conversas de código novas. "Sem permissões" só pelo botão da conversa, com confirmação.', opcoesConfig('padraoModo', modos, modoPadrao()))
             + '<h3 class="config-titulo">Código</h3>'
@@ -9810,7 +9819,7 @@ async function abreConfigClassica(aba, corpo) {
                     <input id="agNome" class="campo-config" placeholder="Nome (ex.: Testes do Royal de manhã)">
                     <select id="agPasta" class="campo-config">${projetos.map(p => `<option value="${esc(p.cwd)}">${esc(p.nome)} (${esc(p.cwd)})</option>`).join('')}</select>
                     <textarea id="agTexto" class="campo-config" rows="4" placeholder="O que o Claude deve fazer"></textarea>
-                    <div class="linha-ag"><select id="agModelo"><option value="claude-haiku-5-5">Haiku</option><option value="claude-sonnet-5-5">Sonnet</option><option value="claude-opus-5-5" selected>Opus</option></select>
+                    <div class="linha-ag"><select id="agModelo">${opcoesModeloAgendada()}</select>
                     <select id="agModo"><option value="default">Perguntar antes</option><option value="acceptEdits">Aceitar edições</option><option value="plan">Só planejar</option></select>
                     <select id="agTipo"><option value="dias">Em dias e hora</option><option value="intervalo">A cada intervalo</option></select>
                     <input id="agHora" type="time" value="08:00"> <input id="agMinutos" type="number" min="30" value="60" hidden></div>
@@ -9906,7 +9915,7 @@ async function abreConfig(aba) {
                     <input id="agNome" class="campo-config" placeholder="Nome (ex.: Testes do Royal de manhã)">
                     <select id="agPasta" class="campo-config">${projetos.map(p => `<option value="${esc(p.cwd)}">${esc(p.nome)} (${esc(p.cwd)})</option>`).join('')}</select>
                     <textarea id="agTexto" class="campo-config" rows="4" placeholder="O que o Claude deve fazer"></textarea>
-                    <div class="linha-ag"><select id="agModelo"><option value="claude-haiku-5-5">Haiku</option><option value="claude-sonnet-5-5">Sonnet</option><option value="claude-opus-5-5" selected>Opus</option></select>
+                    <div class="linha-ag"><select id="agModelo">${opcoesModeloAgendada()}</select>
                     <select id="agModo"><option value="default">Perguntar antes</option><option value="acceptEdits">Aceitar edições</option><option value="plan">Só planejar</option></select>
                     <select id="agTipo"><option value="dias">Em dias e hora</option><option value="intervalo">A cada intervalo</option></select>
                     <input id="agHora" type="time" value="08:00"> <input id="agMinutos" type="number" min="30" value="60" hidden></div>
@@ -11630,6 +11639,18 @@ const OPCOES_MODELO = [
     { id: 'claude-sonnet-5-5', nome: 'Sonnet 5.5', uso: USO_FAMILIA.sonnet, principal: true },
     { id: 'claude-haiku-5-5', nome: 'Haiku 5.5', uso: USO_FAMILIA.haiku, principal: true },
 ];
+// Família de um id (claude-opus-5-6 -> opus) e o mais novo dela na lista atual (sem lista, o da lista inicial)
+function familiaDe(id) { return (String(id || '').match(/^claude-([a-z]+)-/) || [])[1] || ''; }
+const PRINCIPAIS_INICIAIS = Object.fromEntries(OPCOES_MODELO.map(m => [familiaDe(m.id), m.id]));
+// Chamada também durante a carga da página (antes desta linha rodar): aí vale a lista inicial
+function modeloMaisNovo(familia) {
+    try { const m = OPCOES_MODELO.find(o => o.principal && familiaDe(o.id) === familia); if (m) return m.id; } catch (e) { /* lista ainda não montada */ }
+    return { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', fable: 'claude-fable-5-1' }[familia];
+}
+function nomeModelo(id) { try { return NOMES_MODELO[id] || id; } catch (e) { return id; } }
+function opcoesModeloAgendada() {
+    return ['haiku', 'sonnet', 'opus'].map(f => { const id = modeloMaisNovo(f); return `<option value="${esc(id)}"${f === 'opus' ? ' selected' : ''}>${esc(nomeModelo(id))}</option>`; }).join('');
+}
 const OPCOES_ESFORCO = [['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto'], ['xhigh', 'Muito alto'], ['max', 'Máximo']];
 // Esforços que o modelo aceita (a lista do Claude Code diz; sem ela, os três de sempre)
 const esforcosDo = (id) => { const m = OPCOES_MODELO.find(o => o.id === id); return m && m.esforcos && m.esforcos.length ? m.esforcos : ['low', 'medium', 'high']; };
@@ -11652,6 +11673,18 @@ async function carregaModelosClaude(atualizar) {
         if (novos.length) recado(`Modelo novo disponível: ${novos.map(m => m.nome).join(', ')}`);
     }
     gravaPref('modelosVistos', JSON.stringify([...new Set([...(vistos || []), ...ids])]));
+    // Padrão salvo que era o mais novo da família: sobe junto com o lançamento (versão antiga escolhida de propósito fica)
+    let antes = null;
+    try { antes = JSON.parse(localStorage.getItem('painelPref_modelosPrincipais') || 'null'); } catch (e) { antes = null; }
+    antes = antes || PRINCIPAIS_INICIAIS;
+    const agora = Object.fromEntries(lista.filter(m => m.principal).map(m => [familiaDe(m.id), m.id]));
+    const padrao = lePref('padraoModelo', '');
+    const familia = familiaDe(padrao);
+    if (padrao && antes[familia] === padrao && agora[familia] && agora[familia] !== padrao) {
+        gravaPref('padraoModelo', agora[familia]);
+        recado(`Modelo padrão agora é ${nomeModelo(agora[familia])}`);
+    }
+    gravaPref('modelosPrincipais', JSON.stringify(agora));
     desenhaOpcoesNova();
 }
 // Selects da Nova conversa: os principais primeiro, as versões anteriores num grupo
@@ -11788,7 +11821,7 @@ async function abreNovaConversa({ mensagem = '', cwd = '', modelo = '', esforco 
     atualizaOndeNova();
     confereWorktree();
     // Padrão: Opus com esforço médio
-    document.getElementById('novaModelo').value = modelo || lePref('padraoModelo', 'claude-opus-5-5');
+    document.getElementById('novaModelo').value = modelo || lePref('padraoModelo', modeloMaisNovo('opus'));
     document.getElementById('novaEsforco').value = esforco || lePref('padraoEsforco', 'medium');
     document.getElementById('novaMensagem').value = mensagem;
     anexosNova = [];
@@ -11932,7 +11965,7 @@ function arrumaNovaClassica() {
 function continuarEmNova() {
     if (!ultimosDados) return abreNovaConversa();
     // Continuação de conversa do Fable vai para o Opus médio (padrão)
-    const modelos = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+    const modelos = OPCOES_MODELO.filter(m => ['opus', 'sonnet', 'haiku'].includes(familiaDe(m.id))).map(m => m.id);
     abreNovaConversa({
         mensagem: resumoParaNovaConversa(ultimosDados),
         tipo: sessaoEhChat() ? 'chat' : 'codigo',
@@ -13176,7 +13209,13 @@ const DEMOS_NOVIDADES = {
         + '<div class="nov-veio"><span>Conversas e nomes</span><span>Favoritos e grupos</span><span>Contas e preferências</span></div></div>',
     disco: '<div class="nov-demo"><div class="nov-uso"><span>Contas apagadas</span><b>3,1 GB</b><i>à mão</i></div>'
         + '<div class="nov-uso"><span>Conversas movidas</span><b>2,7 GB</b><i class="auto">sozinho</i></div>'
-        + '<div class="nov-uso"><span>Cache das conversas</span><b>27 MB</b><i class="auto">sozinho</i></div></div>'
+        + '<div class="nov-uso"><span>Cache das conversas</span><b>27 MB</b><i class="auto">sozinho</i></div></div>',
+    modelosNovos: '<div class="nov-demo"><div class="nov-modelo nova"><span>Opus 5.6</span><i>novo</i></div>'
+        + '<div class="nov-modelo nova" style="--nov-e:.25s"><span>Sonnet 5.6</span><i>novo</i></div>'
+        + '<div class="nov-modelo" style="--nov-e:.5s"><span>Fable 5.2</span></div><div class="nov-modelo" style="--nov-e:.7s"><span>Haiku 5.5</span></div></div>',
+    padraoSobe: '<div class="nov-demo"><div class="nov-msg" style="color:var(--grafite);font-size:11px">Modelo padrão</div>'
+        + '<div class="nov-msg" style="margin-top:8px"><span class="nov-chip">Opus 5.5</span><span style="color:var(--grafite)">→</span><span class="nov-chip nova"><b>Opus 5.6</b></span></div>'
+        + '<div class="nov-msg nov-aviso">Modelo padrão agora é Opus 5.6</div></div>'
 };
 // Mostra as versões da última atualização baixada: as que vieram depois da versão que estava instalada antes.
 // manual = botão de Configurações (mostra de novo a última atualização); senão, só se a versão ainda não foi vista

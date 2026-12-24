@@ -55,6 +55,7 @@ pub fn prepara() {
     chat_processo::inicia_limpeza();
     automacao::inicia();
     manutencao::inicia();
+    claude_bin::inicia_vigia();
     extensoes::inicia();
 }
 

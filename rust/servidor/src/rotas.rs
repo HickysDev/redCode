@@ -20,6 +20,13 @@ static CACHE_COMANDOS: Lazy<Mutex<HashMap<String, Cache>>> = Lazy::new(Default::
 // Um pedido de cada vez por cache (o "pedido" do JS): quem chega junto espera o mesmo resultado
 static TRAVA_USO: Lazy<Mutex<()>> = Lazy::new(Default::default);
 static TRAVA_MODELOS: Lazy<Mutex<()>> = Lazy::new(Default::default);
+// Claude Code trocou de versão: a próxima leitura da lista já vem do exe novo
+pub fn limpa_cache_modelos() { *CACHE_MODELOS.lock() = None; }
+// O mais novo da família na última lista lida (ex.: "opus" -> claude-opus-5-6)
+pub fn modelo_mais_novo(familia: &str) -> Option<String> {
+    let g = CACHE_MODELOS.lock();
+    g.as_ref()?.dados["modelos"].as_array()?.iter().find(|m| gs(m, &["familia"]) == familia && gt(m, &["principal"])).map(|m| gs(m, &["id"]))
+}
 
 fn nome_usuario() -> String {
     let u = std::env::var("USERNAME").unwrap_or_default();

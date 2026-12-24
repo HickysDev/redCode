@@ -1,5 +1,35 @@
 [
   {
+    "versao": "3.0.1",
+    "data": "2026-12-24",
+    "capa": {
+      "titulo": "Modelos novos",
+      "destaque": "chegam sozinhos",
+      "resumo": "O Claude Code do Red Code agora se atualiza sozinho. Quando a Anthropic lança um modelo, ele aparece aqui sem esperar versão nova do app. Já chegaram o Opus 5.6 e o Sonnet 5.6."
+    },
+    "cartoes": [
+      {
+        "tipo": "novo",
+        "titulo": "Opus 5.6 e Sonnet 5.6",
+        "texto": "Na Nova conversa, na troca de modelo, na sugestão e nas tarefas agendadas. Os próximos lançamentos entram do mesmo jeito.",
+        "demo": "modelosNovos"
+      },
+      {
+        "tipo": "melhoria",
+        "titulo": "Seu padrão acompanha",
+        "texto": "Se o seu modelo padrão era o mais novo da família, ele sobe junto e avisa. Escolheu uma versão anterior de propósito? Ela fica.",
+        "demo": "padraoSobe"
+      }
+    ],
+    "itens": [
+      "Modelos novos sozinhos: o Claude Code do Red Code confere o npm ao abrir e a cada 6 h, baixa a versão nova, confere o sha512 e testa antes de trocar. Conversas abertas continuam na versão em que estavam; as novas já usam a nova",
+      "Opus 5.6 e Sonnet 5.6 disponíveis na Nova conversa, na troca de modelo da conversa e nas tarefas agendadas",
+      "Sugestão de modelo, padrão de quem nunca escolheu, \"Continuar em nova conversa\" e tarefas agendadas usam sempre o mais novo de cada família",
+      "Modelo padrão acompanha o lançamento: se o seu padrão era o mais novo da família, ele sobe junto e um aviso diz qual é o novo",
+      "Atualização segura do Claude Code: versão que não passa no teste não é usada nem baixada de novo; ficam no disco só a atual e a anterior; com o npm bloqueado, nada muda"
+    ]
+  },
+  {
     "versao": "3.0.0",
     "data": "2026-12-23",
     "capa": {

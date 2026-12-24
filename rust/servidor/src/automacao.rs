@@ -7,7 +7,8 @@ use regex::Regex;
 use serde_json::{json, Value as V};
 
 const MODOS_OK: &[&str] = &["default", "acceptEdits", "plan"];
-const MODELOS_OK: &[&str] = &["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+// Qualquer versão de Opus, Sonnet ou Haiku (as novas entram sozinhas); o Fable continua fora das automáticas
+static MODELO_OK: Lazy<Regex> = Lazy::new(|| Regex::new(r"^claude-(opus|sonnet|haiku)-\d+(-\d+)*$").unwrap());
 const ESFORCOS_OK: &[&str] = &["low", "medium", "high"];
 const PRAZO_PERMISSAO_MS: f64 = 3.0 * 60.0 * 60.0 * 1000.0;
 
@@ -20,8 +21,8 @@ pub fn valida_pedido(p: &V) -> Result<V, String> {
     if !pasta_conhecida(&gs(p, &["cwd"])) { return Err(format!("Pasta de projeto desconhecida: {}", crate::transcript::js_str(&p["cwd"]))); }
     let modo = if gt(p, &["modo"]) { gs(p, &["modo"]) } else { "default".into() };
     if !MODOS_OK.contains(&modo.as_str()) { return Err("Modo não permitido em tarefa automática (use Perguntar, Aceitar edições ou Planejar).".into()); }
-    let modelo = if gt(p, &["modelo"]) { gs(p, &["modelo"]) } else { "claude-opus-5-5".into() };
-    if !MODELOS_OK.contains(&modelo.as_str()) { return Err("Modelo inválido.".into()); }
+    let modelo = if gt(p, &["modelo"]) { gs(p, &["modelo"]) } else { crate::rotas::modelo_mais_novo("opus").unwrap_or_else(|| "claude-opus-5-5".into()) };
+    if !MODELO_OK.is_match(&modelo) { return Err("Modelo inválido.".into()); }
     let esforco = if ESFORCOS_OK.contains(&gs(p, &["esforco"]).as_str()) { gs(p, &["esforco"]) } else { "medium".into() };
     Ok(json!({ "cwd": gs(p, &["cwd"]), "texto": texto, "modo": modo, "modelo": modelo, "esforco": esforco }))
 }

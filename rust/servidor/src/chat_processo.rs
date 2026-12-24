@@ -102,9 +102,10 @@ fn args_base(modelo: &str, esforco: &str, sessao: Option<&str>, modo: &str, font
     if !esforco.is_empty() { a.push(format!("--effort={}", esforco)); }
     a
 }
-fn env_sdk(env: &mut HashMap<String, String>, checkpoint: bool) {
+// sdk: versão do pacote que o exe é (a local acompanha o claude_bin; o remoto segue no VERSAO_SDK fixo)
+fn env_sdk(env: &mut HashMap<String, String>, checkpoint: bool, sdk: &str) {
     env.entry("CLAUDE_CODE_ENTRYPOINT".into()).or_insert_with(|| "sdk-ts".into());
-    env.entry("CLAUDE_AGENT_SDK_VERSION".into()).or_insert_with(|| VERSAO_SDK.into());
+    env.entry("CLAUDE_AGENT_SDK_VERSION".into()).or_insert_with(|| sdk.into());
     if checkpoint { env.insert("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING".into(), "true".into()); }
     if !env.keys().any(|k| k.eq_ignore_ascii_case("CLAUDE_CODE_SDK_READS_SESSION_STATE")) { env.insert("CLAUDE_CODE_SDK_READS_SESSION_STATE".into(), "1".into()); }
     env.remove("NODE_OPTIONS"); env.remove("DEBUG");
@@ -518,11 +519,11 @@ pub fn enviar(e: Envio) -> Result<V, String> {
     let pode_ignorar = modo_valido == "bypassPermissions";
     let (cmd, inicial) = if let Some(r) = &e.remoto {
         let args = args_base(&e.modelo, &e.esforco, e.sessao.as_deref(), &modo_valido, "user,project,local", &if pode_ignorar { vec!["--allow-dangerously-skip-permissions".to_string()] } else { vec![] });
-        env_sdk(&mut env, true);
+        env_sdk(&mut env, true, VERSAO_SDK);
         (crate::remoto::comando_spawn_claude(r, &e.cwd, &args, &env)?, json!({ "subtype": "initialize", "appendSystemPrompt": INSTRUCAO_REMOTO }))
     } else if chat {
         let args = args_base(&e.modelo, &e.esforco, e.sessao.as_deref(), "default", "", &["--tools=".to_string(), "--strict-mcp-config".to_string()]);
-        env_sdk(&mut env, false);
+        env_sdk(&mut env, false, &crate::claude_bin::versao_atual());
         let mut c = Command::new(&exe); c.args(args).current_dir(&e.cwd).env_clear().envs(&env);
         (c, json!({ "subtype": "initialize", "systemPrompt": [INSTRUCAO_CHAT] }))
     } else {
@@ -531,7 +532,7 @@ pub fn enviar(e: Envio) -> Result<V, String> {
         if pode_ignorar { extra.push("--allow-dangerously-skip-permissions".into()); }
         let args = args_base(&e.modelo, &e.esforco, e.sessao.as_deref(), &modo_valido, "user,project,local", &extra);
         env.insert("CLAUDE_NOTIFIER_DISABLE".into(), "1".into());
-        env_sdk(&mut env, true);
+        env_sdk(&mut env, true, &crate::claude_bin::versao_atual());
         let mut c = Command::new(&exe); c.args(args).current_dir(&e.cwd).env_clear().envs(&env);
         (c, json!({ "subtype": "initialize", "sdkMcpServers": ["painel"], "sdkMcpServerManifests": manifesto_painel(), "appendSystemPrompt": INSTRUCAO_RED_CODE }))
     };
@@ -665,8 +666,12 @@ fn consulta<T>(env: Option<HashMap<String, String>>, cwd: &str, fontes: &str, se
         return f(&k, &ini);
     }
     let exe = claude_exe().ok_or_else(crate::claude_bin::explica_ausente)?;
+    processo_novo(&exe, &crate::claude_bin::versao_atual(), env, cwd, fontes, sessao, prazo, f)
+}
+// Consulta sempre num processo novo, com o exe pedido (lista de modelos e o teste de uma versão nova do Claude Code)
+fn processo_novo<T>(exe: &str, sdk: &str, env: Option<HashMap<String, String>>, cwd: &str, fontes: &str, sessao: Option<&str>, prazo: u64, f: impl FnOnce(&Arc<Canal>, &V) -> Result<T, String>) -> Result<T, String> {
     let mut e: HashMap<String, String> = env.unwrap_or_else(|| std::env::vars().collect());
-    env_sdk(&mut e, sessao.is_some());
+    env_sdk(&mut e, sessao.is_some(), sdk);
     let mut c = Command::new(exe);
     c.args(args_base("", "", sessao, "", fontes, &[])).current_dir(cwd).env_clear().envs(&e);
     let nada: Arc<dyn Fn(&Arc<Canal>, V) + Send + Sync> = Arc::new(|k: &Arc<Canal>, m: V| { if gs(&m, &["type"]) == "control_request" { k.responde_erro(&gs(&m, &["request_id"]), "consulta"); } });
@@ -697,10 +702,18 @@ pub fn uso_do_plano(env: Option<HashMap<String, String>>) -> Result<V, String> {
         Ok(json!({ "disponivel": true, "plano": u["subscription_type"], "limites": limites, "lidoEm": iso_agora() }))
     })
 }
+// Lista de modelos: sempre do exe da versão escolhida (uma conversa aberta pode estar no exe anterior)
 pub fn modelos_disponiveis() -> Result<V, String> {
     let sonda = crate::config::pasta_sonda();
     let _ = std::fs::create_dir_all(&sonda);
-    consulta(None, &sonda, "", None, false, 20000, |_, ini| Ok(ini.get("models").cloned().unwrap_or(json!([]))))
+    let exe = claude_exe().ok_or_else(crate::claude_bin::explica_ausente)?;
+    processo_novo(&exe, &crate::claude_bin::versao_atual(), None, &sonda, "", None, 20000, |_, ini| Ok(ini.get("models").cloned().unwrap_or(json!([]))))
+}
+// Teste de uma versão nova do Claude Code antes de trocar: o handshake tem de listar os modelos (não gasta token)
+pub fn testa_protocolo(exe: &str, sdk: &str) -> Result<usize, String> {
+    let sonda = crate::config::pasta_sonda();
+    let _ = std::fs::create_dir_all(&sonda);
+    processo_novo(exe, sdk, None, &sonda, "", None, 30000, |_, ini| Ok(ini["models"].as_array().map(|a| a.len()).unwrap_or(0)))
 }
 pub fn comandos_disponiveis(cwd: &str) -> Result<V, String> {
     consulta(None, cwd, "user,project,local", None, true, 20000, |_, ini| Ok(ini.get("commands").cloned().unwrap_or(json!([]))))
