@@ -192,19 +192,33 @@ fn main() {
             navegador::registra(&h);
             let h4 = h.clone();
             let _ = navegador::AO_MUDAR.set(Box::new(move || { let a = h4.clone(); let _ = h4.run_on_main_thread(move || atualiza_bandeja(&a)); }));
-            servidor::prepara();
-            // O servidor sobe antes da janela: a página já encontra a API pronta
+            // O servidor sobe antes da janela: a página já encontra a API pronta. A porta pode estar sendo liberada pelo
+            // Red Code anterior (atualização, troca de versão): espera até 20 s antes de desistir
             let (tx, rx) = std::sync::mpsc::channel();
             tauri::async_runtime::spawn(async move {
-                match tokio::net::TcpListener::bind(("127.0.0.1", porta)).await {
-                    Ok(o) => { drop(o); let _ = tx.send(Ok(())); if let Err(e) = servidor::sobe(porta).await { sistema::registra(&format!("servidor: {}", e)); } }
-                    Err(e) => { let _ = tx.send(Err(e.to_string())); }
+                let mut ultimo = String::new();
+                for _ in 0..40 {
+                    match tokio::net::TcpListener::bind(("127.0.0.1", porta)).await {
+                        Ok(o) => { drop(o); let _ = tx.send(Ok(())); if let Err(e) = servidor::sobe(porta).await { sistema::registra(&format!("servidor: {}", e)); } return; }
+                        Err(e) => { ultimo = e.to_string(); tokio::time::sleep(std::time::Duration::from_millis(500)).await; }
+                    }
                 }
+                let _ = tx.send(Err(ultimo));
             });
-            if let Ok(Err(e)) = rx.recv_timeout(std::time::Duration::from_secs(10)) {
-                sistema::aviso("Red Code", &format!("A porta {} já está em uso por outro programa ({}). Feche-o e abra o Red Code de novo.", porta, e));
+            if let Ok(Err(e)) = rx.recv_timeout(std::time::Duration::from_secs(30)) {
+                // Outro Red Code na porta (ex.: o antigo aberto pelo atalho): diz qual, para a pessoa fechar o certo
+                let outro = ureq::get(&format!("http://127.0.0.1:{}/api/versao", porta)).set("X-Painel", "1").timeout(std::time::Duration::from_secs(3)).call().ok()
+                    .and_then(|r| r.into_json::<V>().ok()).map(|v| gs(&v, &["versaoApp"])).filter(|v| !v.is_empty());
+                let texto = match outro {
+                    Some(v) => format!("Outro Red Code (versão {}) está aberto e usando a porta {}. Feche-o pela bandeja (Sair) e abra este de novo.", v, porta),
+                    None => format!("A porta {} já está em uso por outro programa ({}). Feche-o e abra o Red Code de novo.", porta, e),
+                };
+                sistema::registra(&texto);
+                sistema::aviso("Red Code", &texto);
                 std::process::exit(1);
             }
+            // Limpezas e atualização do Claude Code só no Red Code que ficou com a porta
+            servidor::prepara();
             migracao::antes_da_janela();
             janelas::cria_principal(&h, oculto)?;
             monta_bandeja(&h)?;

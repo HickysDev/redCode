@@ -3,6 +3,18 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '3.0.3', data: '2026-12-28',
+        capa: { titulo: 'Abre de primeira', destaque: 'sem aviso de porta', resumo: 'Abrir o Red Code logo depois de fechar outro (ao atualizar ou trocar de versão) não para mais no aviso de "porta em uso": ele espera a porta liberar e abre sozinho.' },
+        cartoes: [
+            { tipo: 'correcao', titulo: 'Espera a porta liberar', texto: 'Se o Red Code anterior ainda está fechando, o novo espera até 20 segundos e abre sozinho. Só avisa se outro programa continuar na porta, e diz qual Red Code está aberto para você fechar o certo.', demo: 'abreSemAviso' },
+        ],
+        itens: [
+            'Correção: abrir o Red Code logo depois de fechar outro (ao atualizar ou trocar de versão) não para mais no aviso "A porta 4317 já está em uso"; ele espera até 20 segundos a porta liberar e abre sozinho',
+            'Aviso mais claro: se outro Red Code continuar aberto na porta, o aviso diz a versão dele e pede para fechá-lo pela bandeja (Sair)',
+            'Limpezas e atualização do Claude Code rodam só no Red Code que abriu de fato (antes, um Red Code parado no aviso também rodava)',
+        ],
+    },
+    {
         versao: '3.0.2', data: '2026-12-28',
         capa: { titulo: 'Modelo novo', destaque: 'em até 10 minutos', resumo: 'Quando o Claude Code se atualiza sozinho, o modelo novo aparece na tela em até 10 minutos, sem precisar reabrir o Red Code nem apertar F5.' },
         cartoes: [
