@@ -11709,7 +11709,8 @@ function desenhaEsforcoNova() {
 }
 document.getElementById('novaModelo').addEventListener('change', desenhaEsforcoNova);
 setTimeout(() => carregaModelosClaude(), 1500);
-setInterval(() => carregaModelosClaude(), 6 * 3600e3);
+// A cada 10 min (o servidor guarda a lista; ela só muda quando o Claude Code se atualiza, aí o Opus novo aparece logo)
+setInterval(() => carregaModelosClaude(), 10 * 60e3);
 const escolhasModelo = {};
 function modeloEscolhido() {
     const d = ultimosDados || {};

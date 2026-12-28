@@ -3,6 +3,16 @@
 // A versão mais nova fica em cima. Cada item: "Título curto: o que mudou, do jeito que a pessoa usa"
 module.exports = [
     {
+        versao: '3.0.2', data: '2026-12-28',
+        capa: { titulo: 'Modelo novo', destaque: 'em até 10 minutos', resumo: 'Quando o Claude Code se atualiza sozinho, o modelo novo aparece na tela em até 10 minutos, sem precisar reabrir o Red Code nem apertar F5.' },
+        cartoes: [
+            { tipo: 'correcao', titulo: 'Sem F5 para ver o modelo novo', texto: 'A lista de modelos era relida só a cada 6 horas, então o Opus 5.6 podia demorar para aparecer depois da atualização. Agora ela confere a cada 10 minutos.', demo: 'modelosNovos' },
+        ],
+        itens: [
+            'Correção: depois que o Claude Code se atualiza sozinho, os modelos novos (como o Opus 5.6 e o Sonnet 5.6) aparecem na Nova conversa, na troca de modelo e nas tarefas agendadas em até 10 minutos, sem reabrir o Red Code nem apertar F5',
+        ],
+    },
+    {
         versao: '3.0.1', data: '2026-12-24',
         capa: { titulo: 'Modelos novos', destaque: 'chegam sozinhos', resumo: 'O Claude Code do Red Code agora se atualiza sozinho. Quando a Anthropic lança um modelo, ele aparece aqui sem esperar versão nova do app. Já chegaram o Opus 5.6 e o Sonnet 5.6.' },
         cartoes: [
